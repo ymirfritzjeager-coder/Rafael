@@ -1,0 +1,2 @@
+# Rafael runs OpenAI Whisper via python -m whisper.
+openai-whisper

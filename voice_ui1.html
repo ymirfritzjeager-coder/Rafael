@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rafael · Voz local</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0c111b; --panel:#151d2b; --panel2:#1b2637; --ink:#eaf0fa; --muted:#9eacc1; --line:#2c3a50; --accent:#75d5c2; --accent2:#9db8ff; --danger:#ff8c8c; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:radial-gradient(ellipse at 50% -20%,#25364e 0,transparent 52%),var(--bg); color:var(--ink); font:16px/1.5 "Segoe UI",system-ui,sans-serif; display:flex; justify-content:center; }
+    main { width:min(900px,100%); padding:26px 20px 32px; display:flex; flex-direction:column; min-height:100vh; }
+    header { display:flex; align-items:center; gap:14px; padding:4px 2px 20px; border-bottom:1px solid var(--line); }
+    .logo { width:42px; height:42px; display:grid; place-items:center; border-radius:14px; background:linear-gradient(145deg,#75d5c2,#839eff); color:#0d1821; font-size:22px; font-weight:800; }
+    h1 { font-size:20px; margin:0; letter-spacing:.2px; }
+    .sub { color:var(--muted); font-size:13px; }
+    .local { margin-left:auto; color:var(--accent); border:1px solid #35685f; padding:6px 10px; border-radius:99px; font-size:12px; white-space:nowrap; }
+    .image-nav { color:var(--ink); background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:8px 11px; font-size:13px; text-decoration:none; white-space:nowrap; }
+    .image-nav:hover { border-color:#58708d; }
+    .settings { display:flex; align-items:center; gap:10px; padding:16px 2px; color:var(--muted); font-size:13px; }
+    .youtube { display:flex; gap:10px; padding:0 2px 14px; }
+    .youtube input { flex:1; min-width:0; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:11px 13px; font:inherit; }
+    .hint { color:var(--muted); font-size:12px; padding:0 4px 8px; }
+    select { color:var(--ink); background:var(--panel2); border:1px solid var(--line); border-radius:9px; padding:9px 12px; font:inherit; min-width:210px; }
+    #chat { flex:1; display:flex; flex-direction:column; gap:14px; padding:14px 0 22px; overflow:auto; }
+    .welcome { color:var(--muted); text-align:center; margin:auto; max-width:480px; padding:34px 14px; }
+    .welcome strong { display:block; color:var(--ink); font-size:22px; margin-bottom:7px; }
+    .message { max-width:82%; padding:13px 16px; border-radius:16px; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .user { align-self:flex-end; background:#203b45; border:1px solid #315e63; }
+    .assistant { align-self:flex-start; background:var(--panel); border:1px solid var(--line); }
+    .label { color:var(--muted); font-size:11px; margin-bottom:4px; }
+    .composer { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:12px; box-shadow:0 14px 45px #0004; }
+    textarea { display:block; width:100%; border:0; outline:0; resize:vertical; min-height:62px; max-height:180px; background:transparent; color:var(--ink); font:inherit; padding:5px 7px; }
+    .controls { display:flex; align-items:center; gap:9px; padding-top:8px; border-top:1px solid var(--line); }
+    button { border:1px solid var(--line); border-radius:11px; padding:10px 14px; color:var(--ink); background:var(--panel2); font:600 14px inherit; cursor:pointer; }
+    button:hover { border-color:#58708d; filter:brightness(1.12); }
+    button:disabled { opacity:.52; cursor:wait; }
+    .primary { background:linear-gradient(130deg,#75d5c2,#91b0ff); color:#0c1720; border:0; }
+    .record { border-color:#456b75; }
+    .recording { background:#743d4a; border-color:#b06070; }
+    .spacer { flex:1; }
+    #status { color:var(--muted); font-size:12px; min-height:20px; padding:8px 4px 0; }
+    #status.error { color:var(--danger); }
+    .upload { cursor:pointer; display:inline-flex; align-items:center; }
+    .upload input { display:none; }
+    .check { display:inline-flex; align-items:center; gap:6px; color:var(--muted); font-size:13px; cursor:pointer; }
+    .dl { display:inline-block; margin-top:8px; color:var(--accent); font-size:13px; }
+    .dashboard[hidden] { display:none !important; }
+    .dashboard { margin:12px 0 16px; }
+    .dashboard-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .panel-card { min-width:0; padding:16px; background:var(--panel); border:1px solid var(--line); border-radius:14px; }
+    .panel-card h2 { margin:0 0 8px; font-size:18px; }
+    .panel-wide { grid-column:1 / -1; }
+    .panel-muted { color:var(--muted); font-size:13px; margin:6px 0 10px; }
+    .clock { font-size:25px; font-weight:700; color:var(--accent); }
+    .inline-form,.panel-heading { display:flex; align-items:center; gap:9px; }
+    .panel-heading { justify-content:space-between; }
+    .inline-form input { min-width:0; flex:1; padding:10px 12px; color:var(--ink); background:var(--panel2); border:1px solid var(--line); border-radius:9px; font:inherit; }
+    .panel-list,.news-grid,.market-grid { display:grid; gap:9px; margin-top:10px; }
+    .panel-row,.market-item,.news-source { padding:11px; border:1px solid var(--line); border-radius:10px; background:var(--panel2); }
+    .panel-row b,.panel-row small { display:block; }
+    .panel-row small { color:var(--muted); margin-top:3px; }
+    .panel-row a,.news-source a { color:var(--accent); }
+    .market-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .market-item strong { display:block; font-size:18px; }
+    .market-item small { color:var(--muted); }
+    .news-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .news-source h3 { margin:0 0 8px; }
+    .news-source a { display:block; margin:8px 0; }
+    .news-source small { color:var(--muted); }
+    #tvChart { display:block; width:100%; height:500px; margin-top:12px; border:0; border-radius:10px; background:var(--panel2); }
+    #perplexityResults { white-space:pre-wrap; overflow-wrap:anywhere; max-height:40vh; overflow:auto; padding:12px; background:var(--bg); border-radius:8px; }
+    @media(max-width:650px) { .dashboard-grid,.news-grid,.market-grid { grid-template-columns:1fr; } .panel-wide { grid-column:auto; } .panel-heading { align-items:flex-start; flex-direction:column; } }
+    .life-panel { margin:12px 0 16px; padding:18px; border:1px solid var(--line); border-radius:16px; background:var(--panel); }
+    .life-panel h2 { margin:0; font-size:20px; }
+    .life-panel p,.life-status { color:var(--muted); }
+    .life-config { display:grid; grid-template-columns:145px minmax(0,1fr); align-items:center; gap:10px; }
+    .life-config input,.oauth-fields input { min-width:0; width:100%; padding:10px 12px; color:var(--ink); background:var(--panel2); border:1px solid var(--line); border-radius:9px; font:inherit; }
+    .oauth-fields { grid-column:1 / -1; display:grid; grid-template-columns:145px minmax(0,1fr); align-items:center; gap:10px; padding:14px; border:1px solid var(--line); border-radius:10px; background:var(--panel2); }
+    .oauth-help { grid-column:1 / -1; color:var(--muted); font-size:13px; }
+    .system-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:12px 0; }
+    .oauth-fields[hidden] { display:none; }
+    .system-item { padding:12px; border:1px solid var(--line); background:var(--panel); border-radius:10px; }
+    .system-item b,.system-item small { display:block; }
+    .system-item small { color:var(--muted); margin-top:4px; }
+    .life-actions { grid-column:2; display:flex; gap:8px; flex-wrap:wrap; }
+    .life-status { min-height:22px; margin:12px 0; font-size:13px; }
+    .life-tool-list { display:grid; gap:8px; }
+    .life-tool { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:start; border:1px solid var(--line); border-radius:10px; padding:10px; }
+    .life-tool button { align-self:center; }
+    .life-tool small { display:block; color:var(--muted); }
+    .life-call { margin-top:14px; padding-top:14px; border-top:1px solid var(--line); }
+    .life-call textarea { margin:8px 0; border:1px solid var(--line); border-radius:8px; background:var(--panel2); }
+    .life-call pre { overflow:auto; max-height:45vh; white-space:pre-wrap; overflow-wrap:anywhere; padding:12px; background:var(--bg); border-radius:8px; }
+    .life-help { margin-top:16px; color:var(--muted); font-size:13px; }
+    @media(max-width:600px) { .life-config,.oauth-fields { grid-template-columns:1fr; } .life-actions { grid-column:1; } .system-grid { grid-template-columns:1fr; } }
+    .pc-tools { padding:12px; background:var(--panel); border:1px solid var(--line); border-radius:12px; margin-bottom:14px; }
+    #desktopScreen { display:block; max-width:100%; max-height:60vh; margin:12px 0; border:1px solid var(--line); cursor:crosshair; touch-action:none; }
+    #pcText { width:100%; min-height:64px; margin:8px 0; }
+    .pc-warning { color:#ffd08a; font-size:13px; }
+    footer { color:#8290a4; text-align:center; padding-top:12px; font-size:12px; }
+    @media(max-width:600px) { main { padding:16px 12px 22px; } .local { display:none; } .settings { flex-wrap:wrap; } select { min-width:160px; flex:1; } .message { max-width:94%; } .controls button { padding:10px 11px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="logo">R</div>
+    <div><h1>Rafael · Agente local</h1><div class="sub">Paneles Vida · Mercados · Noticias · chat local</div></div>
+    <a class="image-nav" href="http://127.0.0.1:8769/" target="_blank" rel="noopener">🎨 Crear imágenes</a>
+    <div class="local">● Solo en este PC</div>
+  </header>
+  <section class="settings">
+    <label for="category">Sección</label><select id="category" aria-label="Sección de Rafael"><option value="chat">Conversación</option><option value="internet">Internet</option><option value="audio">Audio</option><option value="documents">Documentos</option><option value="images">Imágenes</option><option value="pc">PC</option><option value="life" selected>Vida</option><option value="markets">Mercados</option><option value="news">Noticias</option><option value="config">Configuración</option><option value="system">Sistema</option></select><label for="model">Modelo de Ollama</label>
+    <select id="model" aria-label="Modelo de Ollama"></select>
+    <button id="clear" type="button">Nueva conversación</button>
+  </section>
+  <section id="vidaPanel" class="dashboard" aria-label="Vida" hidden>
+    <div class="dashboard-grid">
+      <article class="panel-card"><h2>Hoy</h2><div id="panelClock" class="clock"></div><div class="panel-muted">Hora local de este PC</div></article>
+      <article class="panel-card"><h2>Tiempo</h2><div class="inline-form"><input id="weatherLocation" value="Maó" aria-label="Localidad del tiempo"><button id="refreshWeather" type="button">Actualizar</button></div><div id="weatherStatus" class="panel-muted">Tiempo por Open-Meteo</div><div id="weatherResult"></div></article>
+      <article class="panel-card panel-wide"><div class="panel-heading"><h2>Tareas, agenda y calendario de Notion</h2><button type="button" id="openConnections">Configurar Notion y Gmail</button></div><p class="panel-muted">Se importan desde el espacio de trabajo de Notion; Rafael solo consulta los resultados.</p><div class="inline-form"><input id="notionQuery" value="tareas agenda calendario" aria-label="Buscar tareas, agenda y calendario en Notion"><button id="refreshNotion" class="primary" type="button">Importar desde Notion</button></div><div id="notionStatus" class="panel-muted">Conecta Notion desde Configuración para importar.</div><div id="notionItems" class="panel-list"></div></article>
+      <article class="panel-card panel-wide"><h2>Correo importante sin leer</h2><p class="panel-muted">Gmail · bandeja de entrada · marcados como importantes</p><button id="refreshMail" type="button">Ver remitente y asunto</button><div id="mailStatus" class="panel-muted">Conecta Gmail desde Configuración para consultar.</div><div id="mailItems" class="panel-list"></div></article>
+    </div>
+  </section>
+  <section id="lifeTools" class="life-panel" aria-label="Configuración de conexiones" hidden>
+    <h2>Conexiones y permisos</h2>
+    <p>Conecta desde Rafael Notion, Gmail, Obsidian, Perplexity e Interactive Brokers. Las credenciales se guardan cifradas en este PC; las acciones que escriben requieren confirmación.</p>
+    <div class="life-config">
+      <label for="lifeProvider">Servicio</label>
+      <select id="lifeProvider"><option value="notion">Notion</option><option value="obsidian">Obsidian</option><option value="gmail">Gmail</option><option value="perplexity">Perplexity</option><option value="interactive_brokers">Interactive Brokers</option></select>
+      <label for="lifeUrl">Servidor MCP</label>
+      <input id="lifeUrl" type="url" autocomplete="off">
+      <label for="lifeToken">Clave o token Bearer <span class="hint">(cifrado en este PC)</span></label>
+      <input id="lifeToken" type="password" autocomplete="new-password" placeholder="Clave API de Perplexity o token compatible">
+      <div id="lifeOAuthFields" class="oauth-fields" hidden>
+        <label for="lifeClientId">OAuth Client ID</label><input id="lifeClientId" type="text" autocomplete="off" placeholder="Obligatorio para Gmail">
+        <label for="lifeClientSecret">OAuth Client Secret</label><input id="lifeClientSecret" type="password" autocomplete="new-password" placeholder="Opcional; se cifra al conectar">
+        <label for="lifeRedirect">URL de retorno</label><input id="lifeRedirect" type="text" readonly>
+        <div id="lifeOAuthHelp" class="oauth-help"></div>
+        <div class="life-actions"><button id="authorizeLife" type="button" class="primary">Autorizar en el navegador</button></div>
+      </div>
+    </div>
+    <div class="life-actions"><button id="saveLife" type="button" class="primary">Guardar clave o servidor</button><button id="loadLifeTools" type="button">Comprobar conexión</button></div>
+    <div id="lifeStatus" role="status" class="life-status">Comprobando conexiones…</div>
+    <div id="lifeToolList" class="life-tool-list"></div>
+    <div id="lifeCall" class="life-call" hidden>
+      <strong id="lifeSelectedTool"></strong>
+      <textarea id="lifeArguments" aria-label="Argumentos de herramienta MCP" placeholder="Argumentos JSON de la herramienta"></textarea>
+      <button id="runLifeTool" type="button">Ejecutar herramienta</button>
+      <pre id="lifeResult" hidden></pre>
+    </div>
+    <details class="life-help"><summary>Cómo preparar las conexiones</summary>
+      <ul>
+        <li><b>Notion:</b> selecciónalo y pulsa «Autorizar en el navegador». Rafael intentará registrar su cliente y abrirá el permiso de Notion.</li>
+        <li><b>Gmail:</b> crea un cliente OAuth de aplicación web en Google Cloud, añade la URL de retorno que muestra Rafael y pega el Client ID/Secret. Rafael solicita acceso de solo lectura.</li>
+        <li><b>Obsidian:</b> instala y activa un plugin MCP local; pega su dirección y token.</li>
+        <li><b>Perplexity:</b> pega tu API key. Rafael la cifra en este PC y la usa como Bearer.</li>
+        <li><b>Interactive Brokers:</b> selecciónalo para abrir el flujo OAuth oficial; inicia sesión solo en la página segura de IBKR.</li>
+      </ul>
+    </details>
+  </section>
+  <section id="marketsPanel" class="dashboard" aria-label="Mercados" hidden>
+    <div class="dashboard-grid">
+      <article class="panel-card panel-wide"><div class="panel-heading"><div><h2>Cripto · Kraken</h2><p class="panel-muted">Cotización pública de Kraken en EUR. Solo lectura.</p></div><button id="refreshMarkets" type="button">Actualizar precios</button></div><div id="marketStatus" class="panel-muted">Cargando precios…</div><div id="marketItems" class="market-grid"></div></article>
+      <article class="panel-card panel-wide"><h2>Gráfico interactivo · TradingView</h2><div class="inline-form"><input id="tvSymbol" value="KRAKEN:BTCEUR" aria-label="Símbolo de TradingView"><button id="loadChart" type="button">Ver gráfico</button></div><iframe id="tvChart" title="Gráfico de TradingView" loading="lazy" referrerpolicy="no-referrer" hidden></iframe></article>
+      <article class="panel-card panel-wide"><h2>Acciones · Interactive Brokers</h2><div id="ibkrStatus" class="panel-muted">Comprobando conexión MCP…</div><p>El conector oficial requiere iniciar sesión y autorizar el acceso MCP. Este panel no envía órdenes de compra ni venta.</p><a href="https://api.ibkr.com/v1/api/mcp-public" target="_blank" rel="noopener noreferrer">Abrir conexión MCP de IBKR</a></article>
+    </div>
+  </section>
+  <section id="newsPanel" class="dashboard" aria-label="Noticias" hidden>
+    <div class="dashboard-grid">
+      <article class="panel-card panel-wide"><div class="panel-heading"><div><h2>Noticias</h2><p class="panel-muted">Titulares RSS de Menorca · Es Diari y El Economista con enlaces a la publicación.</p></div><button id="refreshNews" type="button">Actualizar noticias</button></div><div id="newsStatus" class="panel-muted">Cargando titulares…</div><div id="newsFeeds" class="news-grid"></div></article>
+      <article class="panel-card panel-wide"><h2>Buscar con Perplexity MCP</h2><div class="inline-form"><input id="perplexityQuery" placeholder="Pregunta o tema de actualidad" aria-label="Buscar en Perplexity"><button id="searchPerplexity" type="button">Buscar</button></div><div id="perplexityStatus" class="panel-muted">Configura tu API key de Perplexity en Conexiones MCP.</div><pre id="perplexityResults" hidden></pre></article>
+    </div>
+  </section>
+  <section id="systemPanel" class="dashboard" aria-label="Sistema" hidden>
+    <div class="panel-heading"><div><h2>Estado del sistema</h2><p class="panel-muted">Salud del núcleo, documentos, voz, imágenes y conexiones añadidas.</p></div><button type="button" id="refreshSystem">Actualizar estado</button></div>
+    <div id="systemStatus" class="panel-muted">Comprobando Rafael…</div><div id="systemGrid" class="system-grid"></div>
+    <article class="panel-card panel-wide"><h2>Generación de imágenes</h2><p class="panel-muted">Rafael puede iniciar su generador desde aquí. La carga de ComfyUI puede tardar y depende del modelo y la memoria de la tarjeta gráfica.</p><div class="inline-form"><button type="button" class="primary" id="startImagegen">Iniciar y abrir generador</button><span id="imagegenStartStatus" class="panel-muted"></span></div></article>
+    <article class="panel-card panel-wide"><h2>Conexiones de paneles</h2><p class="panel-muted">Kraken, TradingView, Menorca · Es Diari y El Economista funcionan sin credenciales. Notion, Gmail, Perplexity e Interactive Brokers se configuran desde Rafael.</p><button type="button" id="openSystemConfig">Abrir configuración de conexiones</button></article>
+  </section>
+  <div class="hint">Pega un vídeo público de YouTube (máximo 60 min): Rafael usa subtítulos si existen; si no, transcribe el audio con Whisper. También puedes subir un documento (PDF, Word, imagen o texto) con «＋ Documento». Ollama prepara un resumen y responde tus preguntas.</div>
+  <section class="youtube" aria-label="Transcribir un vídeo de YouTube">
+    <input id="youtubeUrl" type="url" placeholder="https://www.youtube.com/watch?v=…" aria-label="Enlace de YouTube">
+    <button id="youtubeButton" class="primary" type="button">Transcribir vídeo</button>
+  </section>
+  <section id="webTools" class="youtube" aria-label="Navegar por internet" hidden><input id="webUrl" type="url" placeholder="https://…" aria-label="Dirección web"><button id="openWeb" type="button">Abrir sitio</button></section>
+  <section id="pcTools" class="pc-tools" aria-label="Control del PC" hidden>
+    <strong>Control del PC</strong>
+    <p class="pc-warning">Cada captura, clic, escritura, copia y pegado pide confirmación. La captura se muestra solo aquí. Antes de hacer clic, revisa la aplicación: un botón puede enviar, borrar, comprar o publicar.</p>
+    <button id="captureDesktop" type="button">Mostrar el escritorio</button>
+    <span id="pcCoordinates" class="hint">Después de la captura, selecciona un punto o arrastra para marcar texto.</span>
+    <img id="desktopScreen" alt="Captura local de la pantalla" hidden>
+    <div id="desktopActions" hidden>
+      <button id="pcClick" type="button">Hacer clic en el punto</button>
+      <button id="pcSelect" type="button">Seleccionar el área marcada</button>
+      <textarea id="pcText" maxlength="1000" placeholder="Texto para escribir en la aplicación activa"></textarea>
+      <button id="pcType" type="button">Escribir texto</button>
+      <button type="button" data-pc-key="backspace">Borrar selección / carácter</button>
+      <button type="button" data-pc-key="delete">Borrar hacia delante</button>
+      <button type="button" data-pc-key="undo">Deshacer (Ctrl+Z)</button>
+      <button type="button" data-pc-key="redo">Rehacer (Ctrl+Y)</button>
+      <button id="pcCopy" type="button">Copiar selección activa</button>
+      <button id="pcPaste" type="button">Pegar portapapeles</button>
+      <p id="pcCopied" hidden></p>
+      <hr>
+      <button type="button" data-desktop-app="notepad">Abrir Bloc de notas</button>
+      <button type="button" data-desktop-app="calculator">Abrir Calculadora</button>
+      <button type="button" data-desktop-app="files">Abrir tu carpeta personal</button>
+    </div>
+  </section>
+  <section id="chat" aria-live="polite">
+    <div class="welcome"><strong>¿Qué necesitas?</strong>Pega un vídeo para transcribirlo y analizarlo, escribe una pregunta o graba tu voz. Rafael usa Ollama local para responder.</div>
+  </section>
+  <div class="composer">
+    <textarea id="prompt" placeholder="Escribe un mensaje…" aria-label="Mensaje para Rafael"></textarea>
+    <div class="controls">
+      <button id="record" class="record" type="button" title="Usar el micrófono">🎙 Hablar</button>
+      <label class="upload" title="Cargar un archivo de audio"><span>＋ Audio</span><input id="audioFile" type="file" accept="audio/*,.mp4,.m4a,.flac"></label>
+      <label class="upload" title="Cargar un documento: PDF, Word, imagen o texto"><span>＋ Documento</span><input id="docFile" type="file" accept=".pdf,.docx,.txt,.md,.csv,.tsv,.json,.log,.xml,.html,.htm,.srt,.vtt,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff"></label>
+      <label class="check" title="Después de leer el documento, Ollama prepara un resumen"><input id="summarizeDoc" type="checkbox" checked> Resumir</label>
+      <label class="check"><input id="speakReplies" type="checkbox"> Leer respuestas</label><span class="spacer"></span>
+      <button id="send" class="primary" type="button">Enviar ↗</button>
+    </div>
+    <div id="status" role="status">Preparando conexión con Ollama…</div>
+  </div>
+  <footer>El audio y los documentos se procesan aquí y se eliminan tras leerlos. El texto se envía al Ollama local.</footer>
+</main>
+<script>
+  const chat = document.getElementById('chat');
+  const promptBox = document.getElementById('prompt');
+  const modelSelect = document.getElementById('model');
+  const statusBox = document.getElementById('status');
+  const recordButton = document.getElementById('record');
+  const sendButton = document.getElementById('send');
+  const youtubeInput = document.getElementById('youtubeUrl');
+  const youtubeButton = document.getElementById('youtubeButton');
+  const conversation = [];
+  let recorder = null;
+  let stream = null;
+  let chunks = [];
+  const summarizeBox = document.getElementById('summarizeDoc');
+  const categorySelect = document.getElementById('category');
+  const speakReplies = document.getElementById('speakReplies');
+  const YOUTUBE_INSTRUCTIONS = `Eres Rafael, un agente de estudio que trabaja solo con la transcripción que recibe. Responde en español. Entrega: 1) resumen breve, 2) notas clave ordenadas y sin repetir ideas, 3) pasos o ejemplos prácticos, 4) conclusión. Añade como máximo 5-8 marcas de tiempo, solo para los momentos realmente importantes; no pongas una marca en cada nota. Usa las marcas incluidas en la transcripción, no inventes tiempos ni datos. Distingue lo que dice el vídeo de cualquier inferencia. Al final invita al usuario a hacer preguntas sobre el vídeo.`;
+  const DOCUMENT_INSTRUCTIONS = 'Eres Rafael, un asistente de lectura que trabaja solo con el texto que recibe. Responde en español. Entrega: 1) resumen breve, 2) puntos clave sin repetir ideas, 3) datos, cifras, fechas y nombres importantes, 4) conclusión o acciones pendientes si las hay. Cita las páginas ([Página N]) solo cuando el texto las incluya y no inventes datos. Distingue lo que dice el documento de cualquier inferencia. Al final invita al usuario a hacer preguntas sobre el documento.';
+  const AUDIO_INSTRUCTIONS = 'Eres Rafael, un asistente que trabaja solo con la transcripción que recibe. Responde en español con: 1) resumen breve, 2) puntos clave en orden, 3) tareas o decisiones si las hay. No inventes datos ni tiempos.';
+  const CHUNK_DEFAULT = 9000;
+  let numCtx = null;
+  function chunkSize() { return numCtx ? Math.max(6000, Math.floor((numCtx - 1500) * 3)) : CHUNK_DEFAULT; }
+  async function loadHealth() {
+    try { const res = await fetch('/api/health'); const data = await res.json(); numCtx = data.num_ctx || null; } catch (e) { numCtx = null; }
+  }
+  function splitText(text, size) {
+    const parts = []; let rest = text.trim();
+    while (rest.length > size) {
+      let cut = rest.lastIndexOf('\n', size);
+      if (cut < size * 0.5) cut = rest.lastIndexOf('. ', size);
+      if (cut < size * 0.5) cut = size;
+      parts.push(rest.slice(0, cut).trim()); rest = rest.slice(cut).trim();
+    }
+    if (rest) parts.push(rest);
+    return parts;
+  }
+  async function callOllama(messages) {
+    const res = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({model:modelSelect.value, messages})});
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Ollama no pudo responder.');
+    return data.text || '';
+  }
+  // Los textos largos no caben en el contexto de un modelo pequeño: se leen por partes y se responde con las notas.
+  async function analyzeLong({kind, title, sourceNote, text, instructions, textLabel, source}) {
+    const size = chunkSize();
+    if (text.length <= size) {
+      await askOllama(`${instructions}\n\n${kind}: ${title}\n${sourceNote}\n\n${textLabel}:\n${text}`, source);
+      return;
+    }
+    const parts = splitText(text, size);
+    const notes = [];
+    for (let i = 0; i < parts.length; i++) {
+      setStatus(`Leyendo la parte ${i + 1} de ${parts.length}… (en este PC puede tardar)`);
+      const note = await callOllama([{role:'user', content:`Eres Rafael. Esta es la parte ${i + 1} de ${parts.length} de «${title}». Escribe notas breves en español con las ideas principales, los datos, cifras, fechas y nombres importantes y, si aparecen, las marcas de tiempo o las páginas. No inventes nada y no añadas introducción.\n\nPARTE ${i + 1}:\n${parts[i]}`}]);
+      notes.push(`Parte ${i + 1}: ${note.trim()}`);
+    }
+    let merged = notes.join('\n\n');
+    for (let round = 0; round < 3 && merged.length > size; round++) {
+      const groups = splitText(merged, size);
+      if (groups.length < 2) break;
+      const next = [];
+      for (let g = 0; g < groups.length; g++) {
+        setStatus(`Condensando las notas… (${g + 1} de ${groups.length})`);
+        next.push((await callOllama([{role:'user', content:`Condensa estas notas en español sin perder los datos importantes ni las marcas de tiempo o páginas:\n\n${groups[g]}`}])).trim());
+      }
+      const joined = next.join('\n\n');
+      if (joined.length >= merged.length) break;
+      merged = joined;
+    }
+    await askOllama(`${instructions}\n\n${kind}: ${title}\n${sourceNote} El texto era largo (${text.length.toLocaleString('es-ES')} caracteres), así que trabajas con notas de ${parts.length} partes.\n\nNOTAS DE TODO EL TEXTO:\n${merged.slice(0, size)}`, source);
+  }
+  function addDownload(name, text) {
+    const link = document.createElement('a');
+    link.className = 'dl';
+    link.download = name.replace(/\.[^.]+$/, '') + '-transcripcion.txt';
+    link.textContent = '⬇ Descargar la transcripción (.txt)';
+    link.href = typeof URL.createObjectURL === 'function'
+      ? URL.createObjectURL(new Blob([text], {type:'text/plain;charset=utf-8'}))
+      : 'data:text/plain;charset=utf-8,' + encodeURIComponent(text);
+    chat.lastElementChild.appendChild(link);
+  }
+  async function transcribeDocument(file) {
+    if (!file) return;
+    if (file.size > 50 * 1024 * 1024) { setStatus('El documento supera el límite de 50 MB.', true); return; }
+    youtubeButton.disabled = true; sendButton.disabled = true; recordButton.disabled = true;
+    setStatus(`Leyendo «${file.name}» en este PC…`);
+    try {
+      const res = await fetch('/api/document?name=' + encodeURIComponent(file.name), {method:'POST', headers:{'Content-Type':'application/octet-stream'}, body:file});
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'No se pudo leer el documento.');
+      const details = [`${data.chars.toLocaleString('es-ES')} caracteres`, data.pages ? `${data.pages} páginas` : '', `método: ${data.method}`].filter(Boolean).join(' · ');
+      addMessage('assistant', `Texto extraído de «${data.name}» (${details}).` + (data.warnings.length ? '\n⚠ ' + data.warnings.join('\n⚠ ') : ''), 'Documento');
+      addDownload(data.name, data.text);
+      if (summarizeBox.checked) {
+        await analyzeLong({kind:'Documento', title:data.name, sourceNote:`Texto obtenido mediante ${data.method}.`, text:data.text,
+          instructions:DOCUMENT_INSTRUCTIONS, textLabel:'DOCUMENTO COMPLETO', source:`Documento · ${data.name}`});
+      } else { setStatus('Documento transcrito. Puedes hacer preguntas o descargar el texto.'); }
+    } catch (e) { setStatus(e.message, true); }
+    finally { youtubeButton.disabled = false; sendButton.disabled = false; recordButton.disabled = false; }
+  }
+
+  function setStatus(message, error=false) {
+    statusBox.textContent = message;
+    statusBox.classList.toggle('error', error);
+  }
+  function addMessage(role, text, label) {
+    const welcome = chat.querySelector('.welcome');
+    if (welcome) welcome.remove();
+    const box = document.createElement('div');
+    box.className = `message ${role}`;
+    const heading = document.createElement('div');
+    heading.className = 'label';
+    heading.textContent = label || (role === 'user' ? 'Tú' : 'Rafael');
+    const body = document.createElement('div');
+    body.textContent = text;
+    box.append(heading, body);
+    chat.appendChild(box);
+    chat.scrollTop = chat.scrollHeight;
+    if (role === 'assistant' && speakReplies.checked && 'speechSynthesis' in window) { window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance(text)); }
+  }
+  async function loadModels() {
+    try {
+      const res = await fetch('/api/models');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Ollama no está disponible.');
+      modelSelect.replaceChildren();
+      for (const name of data.models) {
+        const option = document.createElement('option');
+        option.value = name; option.textContent = name;
+        modelSelect.appendChild(option);
+      }
+      modelSelect.value = data.default;
+      setStatus(data.models.length ? 'Ollama conectado.' : 'No hay modelos descargados en Ollama.', !data.models.length);
+    } catch (e) { setStatus(e.message, true); }
+  }
+  async function askOllama(text, source='Tú') {
+    const message = text.trim();
+    if (!message) return;
+    addMessage('user', message, source);
+    conversation.push({role:'user', content:message});
+    promptBox.value = '';
+    sendButton.disabled = true;
+    recordButton.disabled = true;
+    setStatus('Rafael está pensando…');
+    try {
+      const res = await fetch('/api/chat', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({model:modelSelect.value, messages:conversation})
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Ollama no pudo responder.');
+      conversation.push({role:'assistant', content:data.text});
+      addMessage('assistant', data.text || '(Respuesta vacía)');
+      setStatus('Listo.');
+    } catch (e) { conversation.pop(); setStatus(e.message, true); }
+    finally { sendButton.disabled = false; recordButton.disabled = false; promptBox.focus(); }
+  }
+  async function transcribeAndAsk(blob, extension) {
+    if (!blob || !blob.size) { setStatus('No se recibió audio.', true); return; }
+    sendButton.disabled = true; recordButton.disabled = true;
+    setStatus('Whisper está transcribiendo en este PC…');
+    try {
+      const res = await fetch(`/api/transcribe?ext=${encodeURIComponent(extension)}`, {
+        method:'POST', headers:{'Content-Type':blob.type || 'application/octet-stream'}, body:blob
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Whisper no pudo transcribir.');
+      if (!data.text) throw new Error('No se detectó voz en el audio.');
+      setStatus('Transcripción lista. Enviando el texto a Ollama…');
+      sendButton.disabled = false; recordButton.disabled = false;
+      if (data.text.length > chunkSize()) {
+        await analyzeLong({kind:'Audio', title:'audio transcrito', sourceNote:'Transcripción obtenida con Whisper local.', text:data.text,
+          instructions:AUDIO_INSTRUCTIONS, textLabel:'TRANSCRIPCIÓN COMPLETA', source:'Audio largo · Whisper'});
+      } else {
+        await askOllama(data.text, 'Tú · voz transcrita');
+      }
+    } catch (e) { setStatus(e.message, true); sendButton.disabled = false; recordButton.disabled = false; }
+  }
+  async function transcribeYoutube() {
+    const url = youtubeInput.value.trim();
+    if (!url) { setStatus('Pega un enlace de YouTube.', true); youtubeInput.focus(); return; }
+    youtubeButton.disabled = true; sendButton.disabled = true; recordButton.disabled = true;
+    setStatus('Buscando subtítulos en YouTube… Si no hay, Rafael usará Whisper en este PC.');
+    try {
+      const res = await fetch('/api/youtube', {
+        method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url})
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'No se pudo transcribir el vídeo.');
+      if (!data.text) throw new Error('No se detectó voz ni subtítulos en el vídeo.');
+      youtubeInput.value = '';
+      const source = data.source === 'subtítulos' ? `subtítulos ${data.language}` : 'Whisper local';
+      await analyzeLong({kind:'Vídeo', title:data.title, sourceNote:`Transcripción obtenida mediante ${source}.`, text:data.text,
+        instructions:YOUTUBE_INSTRUCTIONS, textLabel:'TRANSCRIPCIÓN COMPLETA', source:`Agente YouTube · ${data.title}`});
+    } catch (e) { setStatus(e.message, true); }
+    finally { youtubeButton.disabled = false; sendButton.disabled = false; recordButton.disabled = false; }
+  }
+  function applyCategory() {
+    const category = categorySelect.value;
+    document.querySelector('.youtube').hidden = category !== 'internet';
+    document.getElementById('webTools').hidden = category !== 'internet';
+    document.getElementById('pcTools').hidden = category !== 'pc';
+    document.getElementById('lifeTools').hidden = category !== 'config';
+    document.getElementById('systemPanel').hidden = category !== 'system';
+    document.getElementById('vidaPanel').hidden = category !== 'life';
+    document.getElementById('marketsPanel').hidden = category !== 'markets';
+    document.getElementById('newsPanel').hidden = category !== 'news';
+    chat.hidden = ['life','markets','news','config','system'].includes(category);
+    if (category === 'life') { refreshWeather(); refreshNotion(); refreshMail(); }
+    if (category === 'markets') { refreshMarkets(); refreshIBKR(); }
+    if (category === 'news') refreshNews();
+    if (category === 'system') refreshSystem();
+    document.getElementById('record').hidden = category !== 'audio';
+    document.querySelector('label[title="Cargar un archivo de audio"]').hidden = category !== 'audio';
+    document.getElementById('docFile').parentElement.hidden = category !== 'documents';
+    document.getElementById('summarizeDoc').parentElement.hidden = category !== 'documents';
+    document.querySelector('.image-nav').hidden = category !== 'images';
+    document.querySelector('.composer').hidden = category === 'images' || category === 'pc' || category === 'life' || category === 'markets' || category === 'news' || category === 'config' || category === 'system';
+  }
+  const lifeProvider = document.getElementById("lifeProvider");
+  const lifeUrl = document.getElementById("lifeUrl");
+  const lifeToken = document.getElementById("lifeToken");
+  const lifeOAuthFields = document.getElementById("lifeOAuthFields");
+  const lifeClientId = document.getElementById("lifeClientId");
+  const lifeClientSecret = document.getElementById("lifeClientSecret");
+  const lifeRedirect = document.getElementById("lifeRedirect");
+  lifeRedirect.value = location.origin.replace("localhost", "127.0.0.1") + "/oauth/callback";
+  const oauthProviders = new Set(["notion","gmail","interactive_brokers"]);
+  function updateOAuthFields(){
+    const provider=lifeProvider.value,enabled=oauthProviders.has(provider);lifeOAuthFields.hidden=!enabled;
+    const help=document.getElementById("lifeOAuthHelp");
+    const helpText={notion:"Rafael abrirá el inicio de sesión de Notion y pedirá permiso para tu espacio de trabajo. No escribas aquí tu contraseña.",gmail:"Crea un cliente OAuth de tipo aplicación web en Google Cloud y añade la URL de retorno mostrada. Usa el ámbito de solo lectura de Gmail. Después inicia sesión en Google desde la ventana que abrirá Rafael.",interactive_brokers:"Rafael intentará descubrir el inicio de sesión oficial. Autoriza solo en la página de Interactive Brokers; no introduzcas tus credenciales de IBKR en Rafael."};
+    help.textContent=helpText[provider]||"";
+    lifeToken.hidden=enabled;lifeToken.previousElementSibling.hidden=enabled;
+  }
+  const lifeStatus = document.getElementById("lifeStatus");
+  const lifeToolList = document.getElementById("lifeToolList");
+  const lifeCall = document.getElementById("lifeCall");
+  const lifeResult = document.getElementById("lifeResult");
+  const lifeDefaults = {notion:"https://mcp.notion.com/mcp", obsidian:"http://127.0.0.1:27123/mcp", gmail:"https://gmailmcp.googleapis.com/mcp/v1", perplexity:"https://api.perplexity.ai/mcp", interactive_brokers:"https://api.ibkr.com/v1/api/mcp-public"};
+  let selectedLifeTool = null;
+  async function refreshLifeStatus() {
+    try {
+      const response = await fetch("/api/life", {cache:"no-store"});
+      const data = await response.json();
+      const providers = data.providers || {};
+      lifeUrl.value = providers[lifeProvider.value]?.url || lifeDefaults[lifeProvider.value];
+      lifeStatus.textContent = Object.values(providers).map(item=>item.name + ": " + item.status).join(" · ");
+      updateOAuthFields();
+    } catch (error) { lifeStatus.textContent = "No se pudo leer la configuración MCP."; }
+  }
+  lifeProvider.addEventListener("change", () => { lifeToolList.replaceChildren(); lifeCall.hidden=true; lifeToken.value=""; lifeClientId.value=""; lifeClientSecret.value=""; refreshLifeStatus(); updateOAuthFields(); });
+  document.getElementById("saveLife").addEventListener("click", async () => {
+    try {
+      const response = await fetch("/api/life/config", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({provider:lifeProvider.value,url:lifeUrl.value,token:lifeToken.value})});
+      const data=await response.json(); if(!response.ok) throw new Error(data.error||"No se pudo guardar.");
+      lifeToken.value=""; await refreshLifeStatus(); lifeStatus.textContent += " · conexión guardada";
+    } catch(error) { lifeStatus.textContent=error.message; }
+  });
+  document.getElementById("authorizeLife").addEventListener("click", async () => {
+    const authTab=window.open("about:blank","rafael-oauth");
+    lifeStatus.textContent="Preparando la autorización segura…";
+    try{
+      const response=await fetch("/api/life/auth/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({provider:lifeProvider.value,url:lifeUrl.value,client_id:lifeClientId.value.trim(),client_secret:lifeClientSecret.value})});
+      const data=await response.json();if(!response.ok)throw new Error(data.error||"No se pudo iniciar la autorización.");
+      if(authTab)authTab.location=data.authorization_url;else window.location.href=data.authorization_url;
+      lifeStatus.textContent="Completa el permiso en el navegador. Rafael guardará la autorización cifrada al volver.";
+      let tries=0;const timer=setInterval(async()=>{tries++;await refreshLifeStatus();if(lifeStatus.textContent.includes("Conectado · OAuth")||tries>=90)clearInterval(timer);},2000);
+    }catch(error){if(authTab)authTab.close();lifeStatus.textContent=error.message;}
+  });
+  document.getElementById("loadLifeTools").addEventListener("click", async () => {
+    lifeToolList.replaceChildren(); lifeCall.hidden=true; lifeStatus.textContent="Conectando y consultando herramientas…";
+    try {
+      const response=await fetch("/api/life/tools?provider="+encodeURIComponent(lifeProvider.value),{cache:"no-store"});
+      const data=await response.json(); if(!response.ok) throw new Error(data.error||"No se pudo conectar.");
+      lifeStatus.textContent=data.name+": "+data.tools.length+" herramienta(s) disponibles. Selecciona una para ver o ejecutar.";
+      for(const tool of data.tools) {
+        const card=document.createElement("div"); card.className="life-tool";
+        const info=document.createElement("div"); const title=document.createElement("b"); title.textContent=tool.name;
+        const desc=document.createElement("small"); desc.textContent=(tool.readOnly?"Lectura":"Puede modificar datos")+(tool.destructive?" · acción destructiva":"")+" · "+tool.description;
+        info.append(title,desc); const button=document.createElement("button"); button.type="button"; button.textContent="Usar";
+        button.addEventListener("click",()=>{selectedLifeTool=tool;document.getElementById("lifeSelectedTool").textContent=data.name+" · "+tool.name;document.getElementById("lifeArguments").value="{}";lifeResult.hidden=true;lifeCall.hidden=false;lifeCall.scrollIntoView({behavior:"smooth",block:"nearest"});});
+        card.append(info,button); lifeToolList.append(card);
+      }
+    } catch(error) { lifeStatus.textContent=error.message; }
+  });
+  document.getElementById("runLifeTool").addEventListener("click", async () => {
+    if(!selectedLifeTool) return;
+    let args; try { args=JSON.parse(document.getElementById("lifeArguments").value||"{}"); if(!args||Array.isArray(args)||typeof args!=="object") throw new Error(); } catch { lifeStatus.textContent="Los argumentos deben ser un objeto JSON."; return; }
+    const write=!selectedLifeTool.readOnly||selectedLifeTool.destructive;
+    if(write&&!confirm("Esta herramienta puede modificar datos en "+lifeProvider.options[lifeProvider.selectedIndex].text+". Revisa los argumentos antes de continuar. ¿Confirmas la acción?")) return;
+    try {
+      lifeStatus.textContent="Ejecutando herramienta…";
+      const response=await fetch("/api/life/call",{method:"POST",headers:{"Content-Type":"application/json",...(write?{"X-Rafael-Approved":"yes"}:{})},body:JSON.stringify({provider:lifeProvider.value,name:selectedLifeTool.name,arguments:args})});
+      const data=await response.json(); if(!response.ok) throw new Error(data.error||"La herramienta no pudo ejecutarse.");
+      lifeResult.textContent=JSON.stringify(data.result,null,2); lifeResult.hidden=false; lifeStatus.textContent="Acción completada.";
+    } catch(error) { lifeStatus.textContent=error.message; }
+  });
+  refreshLifeStatus();
+  async function refreshSystem(){
+    const status=document.getElementById("systemStatus"),grid=document.getElementById("systemGrid");status.textContent="Comprobando servicios…";grid.replaceChildren();
+    try{
+      const [hRes,cRes]=await Promise.all([fetch("/api/health",{cache:"no-store"}),fetch("/api/life",{cache:"no-store"})]);
+      const h=await hRes.json(),c=await cRes.json(),p=c.providers||{};
+      const items=[
+        ["Chat local · Ollama",h.ollama?.ok?"Activo · "+(h.ollama.models||[]).join(", "):"No responde"],
+        ["Audio y YouTube",(h.whisper?.exe?"Whisper listo":"Whisper no disponible")+" · "+(h.youtube?.yt_dlp?"yt-dlp listo":"yt-dlp no disponible")],
+        ["Documentos y OCR",(h.documents?.pypdf?"PDF texto":"PDF sin pypdf")+" · "+(h.documents?.windows_ocr?"OCR de Windows disponible":"OCR no disponible")+(h.documents?.ocr_languages?.length?" · Tesseract: "+h.documents.ocr_languages.join(", "):"")],
+        ["Generación de imágenes",h.imagegen?.listening?"Servidor del generador activo":"Servidor del generador detenido"],
+        ["Mercados", "Kraken público y gráfico TradingView · lectura"],
+        ["Noticias", "Es Diari de Menorca y El Economista · RSS"]
+      ];
+      for(const [key,value] of Object.entries(p))items.push([value.name,"MCP · "+value.status]);
+      for(const [name,value] of items){const card=document.createElement("div");card.className="system-item";const title=document.createElement("b");title.textContent=name;const detail=document.createElement("small");detail.textContent=value;card.append(title,detail);grid.append(card);}
+      status.textContent="Estado actualizado · "+new Date().toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});
+    }catch(error){status.textContent="No se pudo completar el diagnóstico: "+error.message;}
+  }
+  document.getElementById("refreshSystem").addEventListener("click",refreshSystem);
+  document.getElementById("startImagegen").addEventListener("click",async()=>{
+    const status=document.getElementById("imagegenStartStatus"),button=document.getElementById("startImagegen"),tab=window.open("about:blank","rafael-imagegen");button.disabled=true;status.textContent="Iniciando el generador…";
+    try{const response=await fetch("/api/system/imagegen/start",{method:"POST"});const data=await response.json();if(!response.ok)throw new Error(data.error||"No se pudo iniciar el generador.");if(tab)tab.location=data.url;else window.location.href=data.url;status.textContent=data.message||"Generador abierto. ComfyUI puede tardar al iniciar.";setTimeout(refreshSystem,2500);}catch(error){if(tab)tab.close();status.textContent=error.message;}finally{button.disabled=false;}
+  });
+  function openConfig(){categorySelect.value="config";applyCategory();window.scrollTo({top:0,behavior:"smooth"});}
+  document.getElementById("openConnections").addEventListener("click",openConfig);
+  document.getElementById("openSystemConfig").addEventListener("click",openConfig);
+  const clockBox=document.getElementById("panelClock");
+  function tickClock(){const now=new Date();clockBox.textContent=now.toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"})+" · "+now.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});}
+  tickClock();setInterval(tickClock,1000);
+  function weatherDescription(code){const names={0:"Despejado",1:"Mayormente despejado",2:"Parcialmente nublado",3:"Nublado",45:"Niebla",48:"Niebla",51:"Llovizna",53:"Llovizna",55:"Llovizna",61:"Lluvia",63:"Lluvia",65:"Lluvia intensa",71:"Nieve",73:"Nieve",75:"Nieve",80:"Chubascos",81:"Chubascos",82:"Chubascos fuertes",95:"Tormenta",96:"Tormenta",99:"Tormenta"};return names[code]||"Tiempo actual";}
+  async function refreshWeather(){
+    const status=document.getElementById("weatherStatus"),box=document.getElementById("weatherResult");
+    status.textContent="Consultando el tiempo…";
+    try{const place=document.getElementById("weatherLocation").value.trim()||"Maó";const res=await fetch("/api/panels/weather?location="+encodeURIComponent(place),{cache:"no-store"});const data=await res.json();if(!res.ok)throw new Error(data.error||"No se pudo consultar el tiempo.");const c=data.current||{},d=data.daily||{};status.textContent=data.location+" · actualizado "+new Date(data.updated).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});box.textContent=(c.temperature_2m??"—")+" °C · "+weatherDescription(c.weather_code)+" · sensación "+(c.apparent_temperature??"—")+" °C · viento "+(c.wind_speed_10m??"—")+" km/h · hoy "+(d.temperature_2m_min?.[0]??"—")+"° / "+(d.temperature_2m_max?.[0]??"—")+"°";}catch(error){status.textContent=error.message;box.textContent="";}
+  }
+  document.getElementById("refreshWeather").addEventListener("click",refreshWeather);
+  async function refreshNotion(){
+    const status=document.getElementById("notionStatus"),box=document.getElementById("notionItems");box.replaceChildren();status.textContent="Buscando en Notion…";
+    try{const q=document.getElementById("notionQuery").value.trim()||"tareas agenda calendario";const res=await fetch("/api/panels/notion?query="+encodeURIComponent(q),{cache:"no-store"});const data=await res.json();if(!res.ok)throw new Error(data.error||"No se pudo consultar Notion.");status.textContent="Notion · resultados de "+data.tool+" para «"+data.query+"».";const payload=data.data||{};const candidates=payload.results||payload.pages||payload.data_sources||payload.items||[];if(Array.isArray(candidates)&&candidates.length){for(const item of candidates.slice(0,20)){const row=document.createElement("div");row.className="panel-row";const title=document.createElement(item.url?"a":"b");title.textContent=item.title||item.name||item.id||"Elemento de Notion";if(item.url){title.href=item.url;title.target="_blank";title.rel="noopener noreferrer";}const meta=document.createElement("small");meta.textContent=[item.object||item.type||"Notion",item.last_edited_time||item.updated||""].filter(Boolean).join(" · ");row.append(title,meta);box.append(row);}}else{const pre=document.createElement("pre");pre.textContent=JSON.stringify(payload,null,2);box.append(pre);}}catch(error){status.textContent=error.message;}
+  }
+  document.getElementById("refreshNotion").addEventListener("click",refreshNotion);
+  async function refreshMail(){
+    const status=document.getElementById("mailStatus"),box=document.getElementById("mailItems");box.replaceChildren();status.textContent="Consultando los importantes sin leer…";
+    try{const res=await fetch("/api/panels/mail",{cache:"no-store"});const data=await res.json();if(!res.ok)throw new Error(data.error||"No se pudo consultar Gmail.");status.textContent=data.count+" correo(s) sin leer e importantes.";if(!data.emails.length){status.textContent="No hay correos que coincidan.";return;}for(const mail of data.emails){const row=document.createElement("div");row.className="panel-row";const sender=document.createElement("b");sender.textContent=mail.sender||"Remitente no disponible";const subject=document.createElement(mail.url?"a":"b");subject.textContent=mail.subject||"(sin asunto)";if(mail.url){subject.href=mail.url;subject.target="_blank";subject.rel="noopener noreferrer";}const details=document.createElement("small");details.textContent=(mail.date?mail.date+" · ":"")+mail.snippet;row.append(sender,subject,details);box.append(row);}}catch(error){status.textContent=error.message;}
+  }
+  document.getElementById("refreshMail").addEventListener("click",refreshMail);
+  async function refreshMarkets(){
+    const status=document.getElementById("marketStatus"),box=document.getElementById("marketItems");status.textContent="Consultando Kraken…";box.replaceChildren();
+    try{const res=await fetch("/api/panels/markets",{cache:"no-store"});const data=await res.json();if(!res.ok)throw new Error(data.error||"No se pudieron consultar los precios.");for(const coin of data.prices||[]){const item=document.createElement("div");item.className="market-item";const title=document.createElement("b");title.textContent=coin.name+" ("+coin.symbol+")";const price=document.createElement("strong");price.textContent=Number(coin.last).toLocaleString("es-ES",{style:"currency",currency:"EUR",maximumFractionDigits:4});const change=document.createElement("small");change.textContent="24 h "+(coin.change_pct>0?"+":"")+(coin.change_pct??"—")+" % · máximo "+Number(coin.high).toLocaleString("es-ES")+" · mínimo "+Number(coin.low).toLocaleString("es-ES");item.append(title,price,change);box.append(item);}status.textContent="Kraken · solo lectura · "+new Date(data.updated).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});}catch(error){status.textContent=error.message;}
+  }
+  document.getElementById("refreshMarkets").addEventListener("click",refreshMarkets);
+  document.getElementById("loadChart").addEventListener("click",()=>{
+    const symbol=document.getElementById("tvSymbol").value.trim().toUpperCase();
+    if(!/^[A-Z0-9:_-]{2,32}$/.test(symbol)){document.getElementById("marketStatus").textContent="Símbolo de TradingView no válido.";return;}
+    const q=new URLSearchParams({symbol,interval:"60",theme:"dark",style:"1",timezone:"Europe/Madrid",withdateranges:"1",hide_top_toolbar:"false",hide_legend:"false",locale:"es"});
+    const frame=document.getElementById("tvChart");frame.src="https://www.tradingview.com/widgetembed/?"+q.toString();frame.hidden=false;
+  });
+  async function refreshIBKR(){const box=document.getElementById("ibkrStatus");try{const res=await fetch("/api/panels/ibkr",{cache:"no-store"});const data=await res.json();box.textContent=data.status;}catch(error){box.textContent="IBKR MCP requiere autorización OAuth.";}}
+  async function refreshNews(){
+    const status=document.getElementById("newsStatus"),box=document.getElementById("newsFeeds");status.textContent="Actualizando fuentes…";box.replaceChildren();
+    try{const res=await fetch("/api/panels/news",{cache:"no-store"});const data=await res.json();if(!res.ok)throw new Error(data.error||"No se pudieron cargar las noticias.");for(const feed of data.feeds||[]){const panel=document.createElement("div");panel.className="news-source";const heading=document.createElement("h3");heading.textContent=feed.source;panel.append(heading);if(!feed.items.length){const empty=document.createElement("small");empty.textContent="No hay titulares disponibles.";panel.append(empty);}for(const article of feed.items){const link=document.createElement("a");link.href=article.link;link.target="_blank";link.rel="noopener noreferrer";link.textContent=article.title;const details=document.createElement("small");details.textContent=(article.published?article.published+" · ":"")+article.summary;panel.append(link,details);}box.append(panel);}status.textContent="Titulares RSS · actualizado "+new Date(data.updated).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});if(data.errors?.length)status.textContent+=" · alguna fuente no respondió.";}catch(error){status.textContent=error.message;}
+  }
+  document.getElementById("refreshNews").addEventListener("click",refreshNews);
+  document.getElementById("searchPerplexity").addEventListener("click",async()=>{
+    const query=document.getElementById("perplexityQuery").value.trim(),status=document.getElementById("perplexityStatus"),box=document.getElementById("perplexityResults");if(!query){status.textContent="Escribe una consulta.";return;}status.textContent="Buscando en Perplexity…";box.hidden=true;
+    try{const res=await fetch("/api/panels/perplexity",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query})});const data=await res.json();if(!res.ok)throw new Error(data.error||"No se pudo consultar Perplexity.");box.textContent=JSON.stringify(data.result,null,2);box.hidden=false;status.textContent="Resultados de Perplexity MCP."; }catch(error){status.textContent=error.message;}
+  });
+  refreshWeather();refreshIBKR();
+  categorySelect.addEventListener('change', applyCategory);
+  applyCategory();
+  document.getElementById('openWeb').addEventListener('click', () => {
+    let url; try { url = new URL(document.getElementById('webUrl').value.trim()); } catch { setStatus('Escribe una dirección web válida.', true); return; }
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') { setStatus('Solo se permiten sitios web HTTP o HTTPS.', true); return; }
+    if (!confirm(`Abrir ${url.href} en una pestaña nueva? Comprueba el sitio antes de introducir contraseñas o datos personales.`)) return;
+    window.open(url.href, '_blank', 'noopener,noreferrer');
+  });
+  const desktopScreen = document.getElementById("desktopScreen");
+  let desktopPoint = null, desktopSelection = null, desktopCopiedText = "", dragOrigin = null;
+  function screenPoint(event) {
+    const rect = desktopScreen.getBoundingClientRect();
+    return {x:Math.max(0,Math.round((event.clientX-rect.left)*desktopScreen.naturalWidth/rect.width)), y:Math.max(0,Math.round((event.clientY-rect.top)*desktopScreen.naturalHeight/rect.height))};
+  }
+  desktopScreen.addEventListener("pointerdown", event => { dragOrigin = screenPoint(event); desktopScreen.setPointerCapture(event.pointerId); });
+  desktopScreen.addEventListener("pointerup", event => {
+    if (!dragOrigin) return;
+    const end = screenPoint(event), start = dragOrigin; dragOrigin = null;
+    if (Math.abs(end.x-start.x)+Math.abs(end.y-start.y) < 8) { desktopPoint = start; desktopSelection = null; document.getElementById("pcCoordinates").textContent = `Punto seleccionado: ${start.x}, ${start.y}`; }
+    else { desktopSelection = {x:start.x,y:start.y,x2:end.x,y2:end.y}; desktopPoint = null; document.getElementById("pcCoordinates").textContent = `Área marcada: ${start.x}, ${start.y} → ${end.x}, ${end.y}`; }
+  });
+  document.getElementById("captureDesktop").addEventListener("click", async () => {
+    if (!confirm("Rafael ocultará su ventana brevemente para capturar la pantalla. Puede mostrar contenido privado; la imagen se procesa solo en este PC y no se envía a Ollama. ¿Continuar?")) return;
+    try {
+      const response = await fetch("/api/desktop/screen", {headers:{"X-Rafael-Approved":"yes"}, cache:"no-store"});
+      if (!response.ok) throw new Error((await response.json()).error || "No se pudo capturar la pantalla.");
+      const old = desktopScreen.src; desktopScreen.src = URL.createObjectURL(await response.blob()); if (old.startsWith("blob:")) URL.revokeObjectURL(old);
+      desktopScreen.hidden = false; document.getElementById("desktopActions").hidden = false; desktopPoint = null; desktopSelection = null;
+      setStatus("Captura local lista. Selecciona el punto o texto y confirma cada acción.");
+    } catch (error) { setStatus(error.message, true); }
+  });
+  async function desktopAction(payload, confirmation) {
+    if (!confirm(confirmation)) return null;
+    const response = await fetch("/api/desktop", {method:"POST", headers:{"Content-Type":"application/json","X-Rafael-Approved":"yes"}, body:JSON.stringify(payload)});
+    const result = await response.json(); if (!response.ok) throw new Error(result.error || "Acción rechazada."); return result;
+  }
+  document.getElementById("pcClick").addEventListener("click", async () => {
+    if (!desktopPoint) { setStatus("Selecciona primero un punto de la captura.", true); return; }
+    try { await desktopAction({action:"click",...desktopPoint}, `Rafael hará clic en ${desktopPoint.x}, ${desktopPoint.y}. Según la aplicación, esto podría enviar, borrar, comprar o publicar. ¿Confirmas el clic?`); setStatus("Clic enviado. Captura de nuevo para revisar el resultado."); }
+    catch (error) { setStatus(error.message, true); }
+  });
+  document.getElementById("pcSelect").addEventListener("click", async () => {
+    if (!desktopSelection) { setStatus("Arrastra sobre la captura para marcar un área primero.", true); return; }
+    try { await desktopAction({action:"select",...desktopSelection}, "Rafael arrastrará para seleccionar el área marcada en la aplicación. ¿Continuar?"); setStatus("Área seleccionada. Ya puedes copiarla."); }
+    catch (error) { setStatus(error.message, true); }
+  });
+  document.getElementById("pcType").addEventListener("click", async () => {
+    const text = document.getElementById("pcText").value; if (!text.trim()) { setStatus("Escribe el texto que quieres introducir.", true); return; }
+    try { await desktopAction({action:"type",text}, "Rafael escribirá este texto en la aplicación que quede activa al ocultar su ventana:\n\n"+text+"\n\nLa aplicación podría guardar o enviar automáticamente el contenido. ¿Continuar?"); setStatus("Texto escrito. Captura de nuevo para revisar."); }
+    catch (error) { setStatus(error.message, true); }
+  });
+  document.querySelectorAll("[data-pc-key]").forEach(button => button.addEventListener("click", async () => {
+    const key=button.dataset.pcKey, labels={backspace:"Retroceso",delete:"Suprimir",undo:"Deshacer (Ctrl+Z)",redo:"Rehacer (Ctrl+Y)"};
+    try { await desktopAction({action:"key",key}, `Rafael enviará ${labels[key]} a la aplicación activa. Esto puede borrar o cambiar contenido. ¿Continuar?`); setStatus(`${labels[key]} enviado.`); }
+    catch (error) { setStatus(error.message, true); }
+  }));
+  document.getElementById("pcCopy").addEventListener("click", async () => {
+    try { const result = await desktopAction({action:"copy"}, "Rafael copiará la selección de la aplicación que estaba activa. Puede contener información privada; solo se mostrará aquí. ¿Continuar?"); if (result) { desktopCopiedText=result.text||""; const preview=document.getElementById("pcCopied"); preview.textContent=desktopCopiedText||"El portapapeles no contiene texto."; preview.hidden=false; document.getElementById("pcPaste").disabled=!desktopCopiedText; setStatus(desktopCopiedText?"Texto copiado al panel local de Rafael.":"No se encontró texto en el portapapeles."); } }
+    catch (error) { setStatus(error.message, true); }
+  });
+  document.getElementById("pcPaste").addEventListener("click", async () => {
+    if (!desktopCopiedText) return;
+    try { await desktopAction({action:"paste"}, "Rafael pegará el contenido copiado en la aplicación que estaba activa. Revisa que el destino sea correcto.\n\nVista previa:\n"+desktopCopiedText.slice(0,500)); setStatus("Pegado enviado. Captura de nuevo para revisar."); }
+    catch (error) { setStatus(error.message, true); }
+  });
+  document.querySelectorAll("[data-desktop-app]").forEach(button => button.addEventListener("click", async () => {
+    const names = {notepad:"Bloc de notas", calculator:"Calculadora", files:"tu carpeta personal"}, app=button.dataset.desktopApp;
+    try { await desktopAction({action:"open",app}, `Rafael abrirá ${names[app]}. No modificará archivos. ¿Continuar?`); setStatus(`${names[app]} abierto.`); }
+    catch (error) { setStatus(error.message, true); }
+  }));
+  youtubeButton.addEventListener('click', transcribeYoutube);
+  youtubeInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); transcribeYoutube(); } });
+  sendButton.addEventListener('click', () => askOllama(promptBox.value));
+  promptBox.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); askOllama(promptBox.value); }
+  });
+  document.getElementById('clear').addEventListener('click', () => {
+    conversation.length = 0;
+    chat.innerHTML = '<div class="welcome"><strong>¿Qué necesitas?</strong>Pega un vídeo para transcribirlo y analizarlo, escribe una pregunta o graba tu voz. Rafael usa Ollama local para responder.</div>';
+    setStatus('Conversación nueva.'); promptBox.focus();
+  });
+  document.getElementById('docFile').addEventListener('change', async e => {
+    const file = e.target.files[0]; e.target.value = '';
+    await transcribeDocument(file);
+  });
+  document.getElementById('audioFile').addEventListener('change', async e => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    const extension = (file.name.split('.').pop() || 'webm').toLowerCase();
+    await transcribeAndAsk(file, extension);
+  });
+  recordButton.addEventListener('click', async () => {
+    if (recorder && recorder.state === 'recording') { recorder.stop(); return; }
+    try {
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error('Este navegador no admite grabación de audio.');
+      stream = await navigator.mediaDevices.getUserMedia({audio:true});
+      const preferred = 'audio/webm;codecs=opus';
+      recorder = new MediaRecorder(stream, MediaRecorder.isTypeSupported(preferred) ? {mimeType:preferred} : undefined);
+      chunks = [];
+      recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+      recorder.onstop = async () => {
+        const blob = new Blob(chunks, {type:recorder.mimeType || 'audio/webm'});
+        stream?.getTracks().forEach(track => track.stop()); stream = null;
+        recordButton.textContent = '🎙 Hablar'; recordButton.classList.remove('recording');
+        await transcribeAndAsk(blob, blob.type.includes('ogg') ? 'ogg' : 'webm');
+      };
+      recorder.start();
+      recordButton.textContent = '■ Detener y enviar'; recordButton.classList.add('recording');
+      setStatus('Grabando… pulsa «Detener y enviar» cuando termines.');
+    } catch (e) { stream?.getTracks().forEach(track => track.stop()); stream = null; setStatus(e.message, true); }
+  });
+  loadModels();
+  loadHealth();
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+

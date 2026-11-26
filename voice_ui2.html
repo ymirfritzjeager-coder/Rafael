@@ -1,0 +1,2018 @@
+<!doctype html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rafael · Agente Local HUD</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-void: #050811;
+      --bg-deep: #090e1d;
+      --panel-bg: rgba(13, 21, 38, 0.78);
+      --panel-bg-solid: #0d1526;
+      --panel-elevated: rgba(20, 32, 56, 0.88);
+      --ink-main: #eef4ff;
+      --ink-muted: #8ea2c4;
+      --line-subtle: rgba(56, 189, 248, 0.18);
+      --line-glow: rgba(0, 240, 255, 0.45);
+      --neon-cyan: #00f0ff;
+      --neon-blue: #3b82f6;
+      --neon-emerald: #10b981;
+      --neon-amber: #f59e0b;
+      --neon-purple: #a855f7;
+      --neon-danger: #fb7185;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background-color: var(--bg-void);
+      background-image:
+        radial-gradient(circle at 12% 8%, rgba(0, 240, 255, 0.13) 0%, transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(59, 130, 246, 0.16) 0%, transparent 40%),
+        radial-gradient(circle at 50% 92%, rgba(16, 185, 129, 0.08) 0%, transparent 45%),
+        linear-gradient(rgba(0, 240, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 240, 255, 0.035) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 34px 34px, 34px 34px;
+      background-attachment: fixed;
+      color: var(--ink-main);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .font-mono-hud {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Scrollbars futuristas */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(9, 14, 29, 0.7);
+      border-radius: 99px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(0, 240, 255, 0.28);
+      border-radius: 99px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(0, 240, 255, 0.55);
+    }
+
+    /* Tarjetas HUD / Glassmorphism */
+    .hud-card {
+      position: relative;
+      background: var(--panel-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--line-subtle);
+      border-radius: 16px;
+      box-shadow:
+        0 14px 36px rgba(0, 0, 0, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
+    }
+
+    .hud-card:hover {
+      border-color: rgba(0, 240, 255, 0.34);
+      box-shadow:
+        0 18px 42px rgba(0, 0, 0, 0.65),
+        0 0 22px rgba(0, 240, 255, 0.07),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .hud-card.focused-glow {
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 28px rgba(0, 240, 255, 0.28);
+    }
+
+    /* Esquinas técnicas decorativas */
+    .hud-corner::before,
+    .hud-corner::after {
+      content: "";
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      pointer-events: none;
+      border-color: rgba(0, 240, 255, 0.55);
+      border-style: solid;
+      z-index: 2;
+    }
+    .hud-corner::before {
+      top: -1px;
+      left: -1px;
+      border-width: 2px 0 0 2px;
+      border-top-left-radius: 16px;
+    }
+    .hud-corner::after {
+      bottom: -1px;
+      right: -1px;
+      border-width: 0 2px 2px 0;
+      border-bottom-right-radius: 16px;
+    }
+
+    /* Control de visibilidad y plegado de módulos */
+    .hud-module[hidden] {
+      display: none !important;
+    }
+
+    .module-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 13px 16px;
+      background: linear-gradient(90deg, rgba(16, 28, 52, 0.92), rgba(10, 17, 34, 0.68));
+      border-bottom: 1px solid rgba(56, 189, 248, 0.16);
+      border-radius: 15px 15px 0 0;
+      user-select: none;
+    }
+
+    .hud-module.collapsed .module-header {
+      border-bottom-color: transparent;
+      border-radius: 15px;
+    }
+
+    .hud-module.collapsed .module-body {
+      display: none !important;
+    }
+
+    .module-body {
+      padding: 16px;
+    }
+
+    /* Chips de activación de módulos */
+    .chip-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(71, 85, 105, 0.45);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .chip-toggle:hover {
+      color: var(--ink-main);
+      border-color: rgba(0, 240, 255, 0.45);
+      background: rgba(20, 34, 62, 0.9);
+    }
+
+    .chip-toggle .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #475569;
+      transition: all 0.2s ease;
+    }
+
+    .chip-toggle.active {
+      color: #ffffff;
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.16), rgba(59, 130, 246, 0.2));
+      border-color: rgba(0, 240, 255, 0.55);
+      box-shadow: 0 0 14px rgba(0, 240, 255, 0.18);
+    }
+
+    .chip-toggle.active .dot {
+      background: var(--neon-cyan);
+      box-shadow: 0 0 8px var(--neon-cyan);
+    }
+
+    /* Inputs, selects y botones HUD */
+    .hud-input,
+    .hud-select,
+    .hud-textarea {
+      color: var(--ink-main);
+      background: rgba(7, 12, 24, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 13.5px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .hud-input:focus,
+    .hud-select:focus,
+    .hud-textarea:focus {
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 0 3px rgba(0, 240, 255, 0.14);
+    }
+
+    .hud-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-main);
+      background: rgba(22, 35, 62, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.26);
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+
+    .hud-btn:hover:not(:disabled) {
+      border-color: var(--neon-cyan);
+      background: rgba(29, 47, 82, 0.98);
+      box-shadow: 0 0 14px rgba(0, 240, 255, 0.18);
+      transform: translateY(-1px);
+    }
+
+    .hud-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .hud-btn.primary {
+      background: linear-gradient(135deg, #00f0ff 0%, #3b82f6 100%);
+      color: #040914;
+      border: 0;
+      font-weight: 700;
+      box-shadow: 0 4px 18px rgba(0, 240, 255, 0.28);
+    }
+
+    .hud-btn.primary:hover:not(:disabled) {
+      filter: brightness(1.08);
+      box-shadow: 0 6px 24px rgba(0, 240, 255, 0.44);
+    }
+
+    .hud-btn.emerald {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(6, 78, 59, 0.45));
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #6ee7b7;
+    }
+
+    .hud-btn.recording {
+      background: linear-gradient(135deg, #e11d48, #9f1239);
+      border-color: #fda4af;
+      color: #fff;
+      animation: pulseRec 1.4s infinite;
+    }
+
+    @keyframes pulseRec {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.6); }
+      50% { box-shadow: 0 0 0 8px rgba(244, 63, 94, 0); }
+    }
+
+    /* Área de Chat */
+    #chat {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      height: 360px;
+      min-height: 240px;
+      max-height: 520px;
+      overflow-y: auto;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(5, 9, 19, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.14);
+    }
+
+    .welcome {
+      margin: auto;
+      text-align: center;
+      max-width: 440px;
+      color: var(--ink-muted);
+      font-size: 13.5px;
+      padding: 20px;
+    }
+
+    .welcome strong {
+      display: block;
+      font-size: 18px;
+      color: var(--neon-cyan);
+      margin-bottom: 6px;
+      letter-spacing: 0.3px;
+    }
+
+    .message {
+      max-width: 86%;
+      padding: 11px 14px;
+      border-radius: 14px;
+      font-size: 14px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .message.user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.16), rgba(59, 130, 246, 0.22));
+      border: 1px solid rgba(0, 240, 255, 0.38);
+      color: #f0f9ff;
+    }
+
+    .message.assistant {
+      align-self: flex-start;
+      background: rgba(16, 26, 48, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: #e2e8f0;
+    }
+
+    .message .label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--neon-cyan);
+      margin-bottom: 4px;
+      opacity: 0.88;
+    }
+
+    .dl {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 9px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: rgba(0, 240, 255, 0.12);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      color: var(--neon-cyan);
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .dl:hover {
+      background: rgba(0, 240, 255, 0.22);
+    }
+
+    #status.error {
+      color: var(--neon-danger) !important;
+    }
+
+    /* Subtarjetas internas */
+    .sub-card {
+      background: rgba(8, 14, 28, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.15);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    /* Tarjetas de Mercado con Sparklines */
+    .market-card {
+      background: linear-gradient(160deg, rgba(15, 25, 46, 0.92), rgba(8, 13, 26, 0.95));
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      border-radius: 12px;
+      padding: 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .market-card:hover {
+      border-color: var(--neon-cyan);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(0, 240, 255, 0.14);
+    }
+
+    /* Tarjetas de Noticias con Imágenes */
+    .news-article-card {
+      display: flex;
+      flex-direction: column;
+      background: rgba(9, 15, 30, 0.86);
+      border: 1px solid rgba(168, 85, 247, 0.22);
+      border-radius: 12px;
+      overflow: hidden;
+      transition: all 0.2s ease;
+    }
+
+    .news-article-card:hover {
+      border-color: rgba(0, 240, 255, 0.5);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+    }
+
+    .news-thumb-wrap {
+      position: relative;
+      width: 100%;
+      height: 128px;
+      overflow: hidden;
+      background: linear-gradient(135deg, #0f172a, #1e1b4b, #083344);
+    }
+
+    .news-thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.35s ease;
+    }
+
+    .news-article-card:hover .news-thumb-wrap img {
+      transform: scale(1.05);
+    }
+
+    /* Paneles inferiores */
+    .oauth-fields[hidden],
+    #lifeCall[hidden],
+    #lifeResult[hidden],
+    #perplexityResults[hidden],
+    #desktopScreen[hidden],
+    #desktopActions[hidden],
+    #pcCopied[hidden],
+    #tvChart[hidden] {
+      display: none !important;
+    }
+
+    #desktopScreen {
+      max-width: 100%;
+      max-height: 55vh;
+      border-radius: 10px;
+      border: 1px solid var(--neon-cyan);
+      cursor: crosshair;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-5 lg:p-6">
+
+<div class="max-w-[1640px] mx-auto flex flex-col gap-4">
+
+  <!-- CABECERA GLOBAL HUD -->
+  <header class="hud-card hud-corner px-4 py-3.5 sm:px-6 flex flex-wrap items-center justify-between gap-4">
+    <div class="flex items-center gap-3.5">
+      <div class="w-11 h-11 rounded-xl flex items-center justify-center font-black text-xl text-[#040914] bg-gradient-to-br from-[#00f0ff] via-[#38bdf8] to-[#3b82f6] shadow-[0_0_22px_rgba(0,240,255,0.45)]">
+        R
+      </div>
+      <div>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">RAFAEL <span class="text-[#00f0ff] font-normal">· OS LOCAL</span></h1>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono-hud bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            100% LOCAL EN ESTE PC
+          </span>
+        </div>
+        <p class="text-xs text-slate-400 mt-0.5">Centro de mando unificado · Ollama · Whisper · Vida · Mercados · Noticias · MCP</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2.5 flex-wrap">
+      <div class="flex items-center gap-2 bg-[#070d1b]/90 border border-sky-500/25 rounded-xl px-2.5 py-1.5">
+        <label for="model" class="text-[11px] font-mono-hud uppercase text-slate-400">Modelo</label>
+        <select id="model" aria-label="Modelo de Ollama" class="bg-transparent text-xs sm:text-sm font-semibold text-[#00f0ff] outline-none min-w-[140px] cursor-pointer"></select>
+      </div>
+
+      <button id="clear" type="button" class="hud-btn text-xs sm:text-sm">
+        ✦ Nueva sesión
+      </button>
+
+      <a href="http://127.0.0.1:8769/" target="_blank" rel="noopener" class="hud-btn emerald text-xs sm:text-sm no-underline">
+        🎨 Crear imágenes
+      </a>
+    </div>
+  </header>
+
+  <!-- BARRA DE CONTROL DE MÓDULOS ACTIVOS (OCULTAR/MOSTRAR COMPLETAMENTE Y PLEGAR) -->
+  <nav aria-label="Módulos activos del workspace" class="hud-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-2 flex-wrap">
+      <span class="text-[11px] font-mono-hud uppercase tracking-wider text-[#00f0ff] mr-1">Módulos activos:</span>
+      <button type="button" class="chip-toggle active" data-target-module="mod-chat"><span class="dot"></span>Chat IA</button>
+      <button type="button" class="chip-toggle active" data-target-module="mod-media"><span class="dot"></span>YouTube &amp; Web</button>
+      <button type="button" class="chip-toggle active" data-target-module="mod-news"><span class="dot"></span>Noticias</button>
+      <button type="button" class="chip-toggle active" data-target-module="mod-vida"><span class="dot"></span>Vida &amp; Agenda</button>
+      <button type="button" class="chip-toggle active" data-target-module="mod-markets"><span class="dot"></span>Mercados</button>
+      <button type="button" class="chip-toggle" data-target-module="mod-pc"><span class="dot"></span>Control PC</button>
+      <button type="button" class="chip-toggle" data-target-module="mod-config"><span class="dot"></span>Conexiones MCP</button>
+      <button type="button" class="chip-toggle" data-target-module="mod-system"><span class="dot"></span>Sistema</button>
+    </div>
+
+    <div class="flex items-center gap-2 ml-auto">
+      <button type="button" id="showAllModules" class="hud-btn primary text-xs py-1.5 px-3">◈ Mostrar todos</button>
+      <button type="button" id="expandAllPanels" class="hud-btn text-xs py-1.5 px-2.5">⊞ Expandir</button>
+      <button type="button" id="collapseAllPanels" class="hud-btn text-xs py-1.5 px-2.5">⊟ Plegar</button>
+    </div>
+  </nav>
+
+  <!-- SECCIÓN ÚNICA UNIFICADA: BENTO GRID DE 12 COLUMNAS -->
+  <main class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+    <!-- COLUMNA IZQUIERDA (7 cols en lg): CHAT IA + YOUTUBE/WEB + NOTICIAS -->
+    <div id="leftWorkspaceCol" class="lg:col-span-7 flex flex-col gap-4">
+
+      <!-- MÓDULO 1: CHAT IA LOCAL, VOZ Y DOCUMENTOS -->
+      <section id="mod-chat" class="hud-card hud-corner hud-module" data-module-id="mod-chat">
+        <div class="module-header">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#00f0ff] shadow-[0_0_10px_#00f0ff]"></span>
+            <h2 class="text-sm sm:text-base font-bold text-white tracking-wide">Núcleo Conversacional · Ollama Local</h2>
+            <span class="hidden sm:inline-block text-[11px] font-mono-hud text-cyan-300/80 px-2 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/25">Voz · Docs · Texto</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" class="hud-btn py-1 px-2.5 text-xs toggle-panel-btn" title="Minimizar o expandir contenido">—</button>
+            <button type="button" class="hud-btn py-1 px-2 text-xs close-module-btn" title="Ocultar módulo">✕</button>
+          </div>
+        </div>
+
+        <div class="module-body flex flex-col gap-3">
+          <div id="chat" aria-live="polite">
+            <div class="welcome">
+              <strong>¿Qué necesitas hoy?</strong>
+              Pega un vídeo de YouTube para transcribirlo y resumirlo, sube un documento (PDF, Word, imagen), habla por micrófono o escribe directamente a Ollama local.
+            </div>
+          </div>
+
+          <div class="sub-card flex flex-col gap-2.5">
+            <textarea id="prompt" rows="2" class="hud-textarea w-full resize-y min-h-[58px] max-h-[160px]" placeholder="Escribe una instrucción o pregunta para Rafael… (Enter para enviar, Shift+Enter salto de línea)" aria-label="Mensaje para Rafael"></textarea>
+
+            <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-sky-500/15">
+              <button id="record" class="hud-btn text-xs sm:text-sm" type="button" title="Usar el micrófono">🎙 Hablar</button>
+
+              <label class="hud-btn text-xs sm:text-sm cursor-pointer" title="Cargar un archivo de audio">
+                <span>＋ Audio</span>
+                <input id="audioFile" type="file" accept="audio/*,.mp4,.m4a,.flac" class="hidden">
+              </label>
+
+              <label class="hud-btn text-xs sm:text-sm cursor-pointer" title="Cargar un documento: PDF, Word, imagen o texto">
+                <span>＋ Documento</span>
+                <input id="docFile" type="file" accept=".pdf,.docx,.txt,.md,.csv,.tsv,.json,.log,.xml,.html,.htm,.srt,.vtt,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff" class="hidden">
+              </label>
+
+              <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer px-1.5 select-none" title="Después de leer el documento, Ollama prepara un resumen">
+                <input id="summarizeDoc" type="checkbox" checked class="accent-[#00f0ff] rounded">
+                <span>Resumir</span>
+              </label>
+
+              <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer px-1.5 select-none">
+                <input id="speakReplies" type="checkbox" class="accent-[#00f0ff] rounded">
+                <span>Leer voz</span>
+              </label>
+
+              <button id="send" class="hud-btn primary ml-auto text-xs sm:text-sm px-4" type="button">Enviar ↗</button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+              <div id="status" role="status" class="font-mono-hud text-cyan-300/90">Preparando conexión con Ollama…</div>
+              <span class="hidden sm:inline">Archivos eliminados tras lectura local</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MÓDULO 2: YOUTUBE & NAVEGACIÓN WEB -->
+      <section id="mod-media" class="hud-card hud-corner hud-module" data-module-id="mod-media">
+        <div class="module-header">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-blue-400 shadow-[0_0_10px_#60a5fa]"></span>
+            <h2 class="text-sm sm:text-base font-bold text-white tracking-wide">Agente YouTube &amp; Explorador Web</h2>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" class="hud-btn py-1 px-2.5 text-xs toggle-panel-btn" title="Minimizar o expandir contenido">—</button>
+            <button type="button" class="hud-btn py-1 px-2 text-xs close-module-btn" title="Ocultar módulo">✕</button>
+          </div>
+        </div>
+
+        <div class="module-body flex flex-col gap-3">
+          <p class="text-xs text-slate-400">Pega un vídeo público de YouTube (máx. 60 min): Rafael extrae subtítulos o transcribe el audio con Whisper local y genera notas de estudio.</p>
+
+          <div class="flex flex-col sm:flex-row gap-2" aria-label="Transcribir un vídeo de YouTube">
+            <input id="youtubeUrl" type="url" class="hud-input flex-1" placeholder="https://www.youtube.com/watch?v=…" aria-label="Enlace de YouTube">
+            <button id="youtubeButton" class="hud-btn primary" type="button">▶ Transcribir vídeo</button>
+          </div>
+
+          <div id="webTools" class="flex flex-col sm:flex-row gap-2 pt-2 border-t border-sky-500/15" aria-label="Navegar por internet">
+            <input id="webUrl" type="url" class="hud-input flex-1" placeholder="https://… (abrir sitio web externo tras confirmar)" aria-label="Dirección web">
+            <button id="openWeb" class="hud-btn" type="button">🌐 Abrir sitio</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- MÓDULO 3: NOTICIAS CON IMÁGENES & PERPLEXITY MCP -->
+      <section id="newsPanel" class="hud-card hud-corner hud-module" data-module-id="mod-news" aria-label="Noticias">
+        <div class="module-header">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-purple-400 shadow-[0_0_10px_#c084fc]"></span>
+            <h2 class="text-sm sm:text-base font-bold text-white tracking-wide">Noticias Visuales &amp; Perplexity MCP</h2>
+            <span class="hidden sm:inline-block text-[11px] font-mono-hud text-purple-300/80">Es Diari · El Economista</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="refreshNews" type="button" class="hud-btn py-1 px-2.5 text-xs">↻ Actualizar</button>
+            <button type="button" class="hud-btn py-1 px-2.5 text-xs toggle-panel-btn" title="Minimizar o expandir contenido">—</button>
+            <button type="button" class="hud-btn py-1 px-2 text-xs close-module-btn" title="Ocultar módulo">✕</button>
+          </div>
+        </div>
+
+        <div class="module-body flex flex-col gap-4">
+          <div class="flex items-center justify-between gap-2">
+            <span id="newsStatus" class="text-xs font-mono-hud text-purple-300/90">Cargando titulares…</span>
+          </div>
+
+          <!-- Grid de fuentes y artículos con imágenes -->
+          <div id="newsFeeds" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+          <!-- Búsqueda Perplexity MCP -->
+          <div class="sub-card flex flex-col gap-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-purple-300">Investigación en tiempo real · Perplexity MCP</h3>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="perplexityQuery" class="hud-input flex-1" placeholder="Pregunta o tema de actualidad para investigar…" aria-label="Buscar en Perplexity">
+              <button id="searchPerplexity" type="button" class="hud-btn primary">Buscar</button>
+            </div>
+            <div id="perplexityStatus" class="text-xs text-slate-400">Configura tu API key de Perplexity en Conexiones MCP.</div>
+            <pre id="perplexityResults" class="text-xs font-mono-hud bg-[#040812] p-3 rounded-lg border border-purple-500/25 max-h-60 overflow-auto whitespace-pre-wrap" hidden></pre>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- COLUMNA DERECHA (5 cols en lg): VIDA & AGENDA + MERCADOS CON GRÁFICOS -->
+    <div id="rightWorkspaceCol" class="lg:col-span-5 flex flex-col gap-4">
+
+      <!-- MÓDULO 4: VIDA, TIEMPO, NOTION Y GMAIL -->
+      <section id="vidaPanel" class="hud-card hud-corner hud-module" data-module-id="mod-vida" aria-label="Vida">
+        <div class="module-header">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]"></span>
+            <h2 class="text-sm sm:text-base font-bold text-white tracking-wide">Vida · Tiempo, Notion &amp; Gmail</h2>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" class="hud-btn py-1 px-2.5 text-xs toggle-panel-btn" title="Minimizar o expandir contenido">—</button>
+            <button type="button" class="hud-btn py-1 px-2 text-xs close-module-btn" title="Ocultar módulo">✕</button>
+          </div>
+        </div>
+
+        <div class="module-body flex flex-col gap-3.5">
+          <!-- Reloj y Tiempo -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <article class="sub-card flex flex-col justify-between">
+              <span class="text-[11px] font-mono-hud uppercase text-emerald-300/80">Cronómetro Local</span>
+              <div id="panelClock" class="text-lg sm:text-xl font-extrabold text-[#00f0ff] font-mono-hud my-1"></div>
+              <span class="text-[11px] text-slate-400">Sincronizado con este PC</span>
+            </article>
+
+            <article class="sub-card flex flex-col gap-2">
+              <div class="flex items-center gap-1.5">
+                <input id="weatherLocation" value="Maó" aria-label="Localidad del tiempo" class="hud-input py-1.5 px-2.5 text-xs flex-1 min-w-0">
+                <button id="refreshWeather" type="button" class="hud-btn py-1.5 px-2.5 text-xs">↻</button>
+              </div>
+              <div id="weatherStatus" class="text-[11px] text-slate-400">Tiempo por Open-Meteo</div>
+              <div id="weatherResult" class="text-xs font-semibold text-emerald-300 leading-relaxed"></div>
+            </article>
+          </div>
+
+          <!-- Notion -->
+          <article class="sub-card flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-white">Notion · Tareas, Agenda y Calendario</h3>
+              <button type="button" id="openConnections" class="hud-btn py-1 px-2 text-[11px]">⚙ Conectar</button>
+            </div>
+            <div class="flex gap-2">
+              <input id="notionQuery" value="tareas agenda calendario" aria-label="Buscar tareas, agenda y calendario en Notion" class="hud-input py-1.5 px-2.5 text-xs flex-1">
+              <button id="refreshNotion" class="hud-btn primary py-1.5 px-3 text-xs" type="button">Importar</button>
+            </div>
+            <div id="notionStatus" class="text-[11px] text-slate-400">Conecta Notion desde Conexiones MCP para importar.</div>
+            <div id="notionItems" class="flex flex-col gap-2 max-h-48 overflow-y-auto"></div>
+          </article>
+
+          <!-- Gmail -->
+          <article class="sub-card flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-white">Gmail · Importantes sin leer</h3>
+                <p class="text-[11px] text-slate-400">Bandeja de entrada · solo lectura</p>
+              </div>
+              <button id="refreshMail" type="button" class="hud-btn py-1.5 px-2.5 text-xs">✉ Consultar</button>
+            </div>
+            <div id="mailStatus" class="text-[11px] text-slate-400">Conecta Gmail desde Conexiones MCP para consultar.</div>
+            <div id="mailItems" class="flex flex-col gap-2 max-h-48 overflow-y-auto"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- MÓDULO 5: MERCADOS CON SPARKLINES SVG Y GRÁFICO TRADINGVIEW -->
+      <section id="marketsPanel" class="hud-card hud-corner hud-module" data-module-id="mod-markets" aria-label="Mercados">
+        <div class="module-header">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24]"></span>
+            <h2 class="text-sm sm:text-base font-bold text-white tracking-wide">Mercados · Kraken &amp; TradingView</h2>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="refreshMarkets" type="button" class="hud-btn py-1 px-2.5 text-xs">↻ Precios</button>
+            <button type="button" class="hud-btn py-1 px-2.5 text-xs toggle-panel-btn" title="Minimizar o expandir contenido">—</button>
+            <button type="button" class="hud-btn py-1 px-2 text-xs close-module-btn" title="Ocultar módulo">✕</button>
+          </div>
+        </div>
+
+        <div class="module-body flex flex-col gap-3.5">
+          <div class="flex items-center justify-between">
+            <span id="marketStatus" class="text-xs font-mono-hud text-amber-300/90">Cargando precios…</span>
+            <span class="text-[11px] text-slate-400">Clic en activo para ver gráfico</span>
+          </div>
+
+          <!-- Tarjetas de Cripto con Sparkline SVG -->
+          <div id="marketItems" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+
+          <!-- Gráfico interactivo TradingView -->
+          <div class="sub-card flex flex-col gap-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-xs font-bold uppercase tracking-wider text-[#00f0ff]">Gráfico Interactivo · TradingView</span>
+              <div class="flex items-center gap-1 flex-wrap">
+                <button type="button" class="hud-btn py-1 px-2 text-[11px] tv-preset" data-symbol="KRAKEN:BTCEUR">BTC/EUR</button>
+                <button type="button" class="hud-btn py-1 px-2 text-[11px] tv-preset" data-symbol="KRAKEN:ETHEUR">ETH/EUR</button>
+                <button type="button" class="hud-btn py-1 px-2 text-[11px] tv-preset" data-symbol="KRAKEN:SOLEUR">SOL/EUR</button>
+                <button type="button" class="hud-btn py-1 px-2 text-[11px] tv-preset" data-symbol="BME:IBC">IBEX 35</button>
+              </div>
+            </div>
+
+            <div class="flex gap-2">
+              <input id="tvSymbol" value="KRAKEN:BTCEUR" aria-label="Símbolo de TradingView" class="hud-input py-1.5 px-2.5 text-xs flex-1 font-mono-hud uppercase">
+              <button id="loadChart" type="button" class="hud-btn primary py-1.5 px-3 text-xs">Cargar gráfico</button>
+            </div>
+
+            <iframe id="tvChart" title="Gráfico de TradingView" loading="lazy" referrerpolicy="no-referrer" class="w-full h-[340px] rounded-xl border border-sky-500/25 bg-[#060b16]"></iframe>
+          </div>
+
+          <!-- Interactive Brokers -->
+          <div class="sub-card flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-white">Acciones · Interactive Brokers MCP</span>
+              <a href="https://api.ibkr.com/v1/api/mcp-public" target="_blank" rel="noopener noreferrer" class="text-xs text-[#00f0ff] hover:underline">Abrir IBKR ↗</a>
+            </div>
+            <div id="ibkrStatus" class="text-xs text-slate-400">Comprobando conexión MCP…</div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- FILA INFERIOR UNIFICADA: MÓDULOS AVANZADOS (PC, CONEXIONES MCP, SISTEMA) -->
+    <div id="bottomWorkspaceRow" class="lg:col-span-12 grid grid-cols-1 lg:grid-cols-3 gap-4 items-start" hidden>
+
+      <!-- MÓDULO 6: CONTROL DEL PC -->
+      <section id="pcTools" class="hud-card hud-corner hud-module" data-module-id="mod-pc" aria-label="Control del PC" hidden>
+        <div class="module-header">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+            <h2 class="text-sm font-bold text-white">Control Local del PC</h2>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" class="hud-btn py-1 px-2.5 text-xs toggle-panel-btn" title="Minimizar o expandir contenido">—</button>
+            <button type="button" class="hud-btn py-1 px-2 text-xs close-module-btn" title="Ocultar módulo">✕</button>
+          </div>
+        </div>
+
+        <div class="module-body flex flex-col gap-3">
+          <p class="text-xs text-amber-300/90 bg-amber-500/10 border border-amber-500/30 rounded-lg p-2.5">
+            Cada captura, clic, escritura, copia y pegado pide confirmación explícita. La captura nunca sale de este PC.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="captureDesktop" type="button" class="hud-btn primary text-xs">🖥 Capturar escritorio</button>
+            <span id="pcCoordinates" class="text-xs font-mono-hud text-slate-400">Selecciona un punto o arrastra tras capturar.</span>
+          </div>
+
+          <img id="desktopScreen" alt="Captura local de la pantalla" hidden>
+
+          <div id="desktopActions" class="flex flex-col gap-2.5" hidden>
+            <div class="flex flex-wrap gap-2">
+              <button id="pcClick" type="button" class="hud-btn text-xs">Clic en punto</button>
+              <button id="pcSelect" type="button" class="hud-btn text-xs">Seleccionar área</button>
+              <button id="pcCopy" type="button" class="hud-btn text-xs">Copiar selección</button>
+              <button id="pcPaste" type="button" class="hud-btn text-xs">Pegar</button>
+            </div>
+
+            <textarea id="pcText" maxlength="1000" class="hud-textarea text-xs min-h-[64px]" placeholder="Texto para escribir en la aplicación activa"></textarea>
+
+            <div class="flex flex-wrap gap-1.5">
+              <button id="pcType" type="button" class="hud-btn primary text-xs">Escribir texto</button>
+              <button type="button" data-pc-key="backspace" class="hud-btn text-xs">Retroceso</button>
+              <button type="button" data-pc-key="delete" class="hud-btn text-xs">Suprimir</button>
+              <button type="button" data-pc-key="undo" class="hud-btn text-xs">Ctrl+Z</button>
+              <button type="button" data-pc-key="redo" class="hud-btn text-xs">Ctrl+Y</button>
+            </div>
+
+            <p id="pcCopied" class="text-xs font-mono-hud bg-slate-950 p-2 rounded border border-sky-500/25" hidden></p>
+
+            <div class="flex flex-wrap gap-1.5 pt-2 border-t border-sky-500/15">
+              <button type="button" data-desktop-app="notepad" class="hud-btn text-xs">Bloc de notas</button>
+              <button type="button" data-desktop-app="calculator" class="hud-btn text-xs">Calculadora</button>
+              <button type="button" data-desktop-app="files" class="hud-btn text-xs">Carpeta personal</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MÓDULO 7: CONEXIONES Y PERMISOS MCP -->
+      <section id="lifeTools" class="hud-card hud-corner hud-module" data-module-id="mod-config" aria-label="Configuración de conexiones" hidden>
+        <div class="module-header">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#00f0ff]"></span>
+            <h2 class="text-sm font-bold text-white">Conexiones y Permisos MCP</h2>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" class="hud-btn py-1 px-2.5 text-xs toggle-panel-btn" title="Minimizar o expandir contenido">—</button>
+            <button type="button" class="hud-btn py-1 px-2 text-xs close-module-btn" title="Ocultar módulo">✕</button>
+          </div>
+        </div>
+
+        <div class="module-body flex flex-col gap-3">
+          <p class="text-xs text-slate-400">Conecta Notion, Gmail, Obsidian, Perplexity e Interactive Brokers. Credenciales cifradas localmente.</p>
+
+          <div class="grid grid-cols-1 gap-2.5 text-xs">
+            <div>
+              <label for="lifeProvider" class="block text-slate-400 mb-1">Servicio</label>
+              <select id="lifeProvider" class="hud-select w-full">
+                <option value="notion">Notion</option>
+                <option value="obsidian">Obsidian</option>
+                <option value="gmail">Gmail</option>
+                <option value="perplexity">Perplexity</option>
+                <option value="interactive_brokers">Interactive Brokers</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="lifeUrl" class="block text-slate-400 mb-1">Servidor MCP</label>
+              <input id="lifeUrl" type="url" autocomplete="off" class="hud-input w-full">
+            </div>
+
+            <div>
+              <label for="lifeToken" class="block text-slate-400 mb-1">Clave o token Bearer (cifrado en este PC)</label>
+              <input id="lifeToken" type="password" autocomplete="new-password" placeholder="Clave API o token compatible" class="hud-input w-full">
+            </div>
+
+            <div id="lifeOAuthFields" class="oauth-fields sub-card flex flex-col gap-2" hidden>
+              <div>
+                <label for="lifeClientId" class="block text-slate-400 mb-1">OAuth Client ID</label>
+                <input id="lifeClientId" type="text" autocomplete="off" placeholder="Obligatorio para Gmail" class="hud-input w-full">
+              </div>
+              <div>
+                <label for="lifeClientSecret" class="block text-slate-400 mb-1">OAuth Client Secret</label>
+                <input id="lifeClientSecret" type="password" autocomplete="new-password" placeholder="Opcional; se cifra al conectar" class="hud-input w-full">
+              </div>
+              <div>
+                <label for="lifeRedirect" class="block text-slate-400 mb-1">URL de retorno</label>
+                <input id="lifeRedirect" type="text" readonly class="hud-input w-full font-mono-hud text-[11px]">
+              </div>
+              <div id="lifeOAuthHelp" class="text-[11px] text-slate-400"></div>
+              <button id="authorizeLife" type="button" class="hud-btn primary text-xs">Autorizar en el navegador</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button id="saveLife" type="button" class="hud-btn primary text-xs">Guardar conexión</button>
+            <button id="loadLifeTools" type="button" class="hud-btn text-xs">Comprobar herramientas</button>
+          </div>
+
+          <div id="lifeStatus" role="status" class="text-xs font-mono-hud text-cyan-300/90">Comprobando conexiones…</div>
+          <div id="lifeToolList" class="flex flex-col gap-2 max-h-44 overflow-y-auto"></div>
+
+          <div id="lifeCall" class="sub-card flex flex-col gap-2" hidden>
+            <strong id="lifeSelectedTool" class="text-xs text-[#00f0ff]"></strong>
+            <textarea id="lifeArguments" aria-label="Argumentos de herramienta MCP" placeholder="Argumentos JSON de la herramienta" class="hud-textarea text-xs font-mono-hud min-h-[60px]"></textarea>
+            <button id="runLifeTool" type="button" class="hud-btn primary text-xs">Ejecutar herramienta</button>
+            <pre id="lifeResult" class="text-xs font-mono-hud bg-slate-950 p-2.5 rounded max-h-48 overflow-auto whitespace-pre-wrap" hidden></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- MÓDULO 8: ESTADO DEL SISTEMA Y GENERACIÓN DE IMÁGENES -->
+      <section id="systemPanel" class="hud-card hud-corner hud-module" data-module-id="mod-system" aria-label="Sistema" hidden>
+        <div class="module-header">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+            <h2 class="text-sm font-bold text-white">Estado del Sistema &amp; Motores</h2>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="refreshSystem" class="hud-btn py-1 px-2 text-xs">↻</button>
+            <button type="button" class="hud-btn py-1 px-2.5 text-xs toggle-panel-btn" title="Minimizar o expandir contenido">—</button>
+            <button type="button" class="hud-btn py-1 px-2 text-xs close-module-btn" title="Ocultar módulo">✕</button>
+          </div>
+        </div>
+
+        <div class="module-body flex flex-col gap-3">
+          <div id="systemStatus" class="text-xs font-mono-hud text-emerald-300/90">Comprobando Rafael…</div>
+          <div id="systemGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+
+          <div class="sub-card flex flex-col gap-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-white">Generación de Imágenes (ComfyUI)</h3>
+            <p class="text-[11px] text-slate-400">Inicia el motor local de generación de imágenes.</p>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" class="hud-btn primary text-xs" id="startImagegen">Iniciar y abrir generador</button>
+              <span id="imagegenStartStatus" class="text-xs text-slate-300"></span>
+            </div>
+          </div>
+
+          <button type="button" id="openSystemConfig" class="hud-btn text-xs w-full">Abrir configuración de conexiones MCP</button>
+        </div>
+      </section>
+
+    </div>
+
+  </main>
+
+  <footer class="text-center text-[11px] font-mono-hud text-slate-500 py-2">
+    RAFAEL · ARQUITECTURA LOCAL PRIVADA · OLLAMA + WHISPER + MCP
+  </footer>
+</div>
+
+<script>
+  const chat = document.getElementById('chat');
+  const promptBox = document.getElementById('prompt');
+  const modelSelect = document.getElementById('model');
+  const statusBox = document.getElementById('status');
+  const recordButton = document.getElementById('record');
+  const sendButton = document.getElementById('send');
+  const youtubeInput = document.getElementById('youtubeUrl');
+  const youtubeButton = document.getElementById('youtubeButton');
+  const conversation = [];
+  let recorder = null;
+  let stream = null;
+  let chunks = [];
+  const summarizeBox = document.getElementById('summarizeDoc');
+  const speakReplies = document.getElementById('speakReplies');
+
+  const YOUTUBE_INSTRUCTIONS = `Eres Rafael, un agente de estudio que trabaja solo con la transcripción que recibe. Responde en español. Entrega: 1) resumen breve, 2) notas clave ordenadas y sin repetir ideas, 3) pasos o ejemplos prácticos, 4) conclusión. Añade como máximo 5-8 marcas de tiempo, solo para los momentos realmente importantes; no pongas una marca en cada nota. Usa las marcas incluidas en la transcripción, no inventes tiempos ni datos. Distingue lo que dice el vídeo de cualquier inferencia. Al final invita al usuario a hacer preguntas sobre el vídeo.`;
+  const DOCUMENT_INSTRUCTIONS = 'Eres Rafael, un asistente de lectura que trabaja solo con el texto que recibe. Responde en español. Entrega: 1) resumen breve, 2) puntos clave sin repetir ideas, 3) datos, cifras, fechas y nombres importantes, 4) conclusión o acciones pendientes si las hay. Cita las páginas ([Página N]) solo cuando el texto las incluya y no inventes datos. Distingue lo que dice el documento de cualquier inferencia. Al final invita al usuario a hacer preguntas sobre el documento.';
+  const AUDIO_INSTRUCTIONS = 'Eres Rafael, un asistente que trabaja solo con la transcripción que recibe. Responde en español con: 1) resumen breve, 2) puntos clave en orden, 3) tareas o decisiones si las hay. No inventes datos ni tiempos.';
+  const CHUNK_DEFAULT = 9000;
+  let numCtx = null;
+
+  // --- GESTIÓN MODULAR DEL WORKSPACE (OCULTAR/MOSTRAR Y PLEGAR/EXPANDIR) ---
+  function syncWorkspaceLayout() {
+    const leftCol = document.getElementById('leftWorkspaceCol');
+    const rightCol = document.getElementById('rightWorkspaceCol');
+    const bottomRow = document.getElementById('bottomWorkspaceRow');
+
+    const leftVisible = Array.from(leftCol.querySelectorAll('.hud-module')).some(m => !m.hidden);
+    const rightVisible = Array.from(rightCol.querySelectorAll('.hud-module')).some(m => !m.hidden);
+    const bottomVisibleCount = Array.from(bottomRow.querySelectorAll('.hud-module')).filter(m => !m.hidden).length;
+
+    leftCol.hidden = !leftVisible;
+    rightCol.hidden = !rightVisible;
+    bottomRow.hidden = bottomVisibleCount === 0;
+
+    leftCol.classList.toggle('lg:col-span-12', leftVisible && !rightVisible);
+    leftCol.classList.toggle('lg:col-span-7', leftVisible && rightVisible);
+
+    rightCol.classList.toggle('lg:col-span-12', rightVisible && !leftVisible);
+    rightCol.classList.toggle('lg:col-span-5', rightVisible && leftVisible);
+
+    bottomRow.classList.remove('lg:grid-cols-1', 'lg:grid-cols-2', 'lg:grid-cols-3');
+    if (bottomVisibleCount === 1) bottomRow.classList.add('lg:grid-cols-1');
+    else if (bottomVisibleCount === 2) bottomRow.classList.add('lg:grid-cols-2');
+    else bottomRow.classList.add('lg:grid-cols-3');
+  }
+
+  function setModuleCollapsed(moduleEl, collapsed) {
+    if (!moduleEl) return;
+    moduleEl.classList.toggle('collapsed', collapsed);
+    const btn = moduleEl.querySelector('.toggle-panel-btn');
+    if (btn) btn.textContent = collapsed ? '+' : '—';
+  }
+
+  function setModuleVisible(moduleEl, visible, options = {}) {
+    if (!moduleEl) return;
+    moduleEl.hidden = !visible;
+    const id = moduleEl.dataset.moduleId;
+    const chip = document.querySelector(`.chip-toggle[data-target-module="${id}"]`);
+    if (chip) chip.classList.toggle('active', visible);
+
+    if (visible) {
+      if (options.expand !== false) setModuleCollapsed(moduleEl, false);
+      if (id === 'mod-system') refreshSystem();
+      if (id === 'mod-config') refreshLifeStatus();
+    }
+
+    syncWorkspaceLayout();
+
+    if (visible && options.focus) {
+      moduleEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      moduleEl.classList.add('focused-glow');
+      setTimeout(() => moduleEl.classList.remove('focused-glow'), 1100);
+    }
+  }
+
+  document.querySelectorAll('.hud-module').forEach(mod => {
+    const toggleBtn = mod.querySelector('.toggle-panel-btn');
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', () => {
+        setModuleCollapsed(mod, !mod.classList.contains('collapsed'));
+      });
+    }
+    const closeBtn = mod.querySelector('.close-module-btn');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        setModuleVisible(mod, false);
+      });
+    }
+  });
+
+  document.querySelectorAll('.chip-toggle').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const targetId = chip.dataset.targetModule;
+      const mod = document.querySelector(`[data-module-id="${targetId}"]`);
+      if (!mod) return;
+      const willShow = mod.hidden;
+      setModuleVisible(mod, willShow, { focus: willShow, expand: true });
+    });
+  });
+
+  document.getElementById('showAllModules').addEventListener('click', () => {
+    document.querySelectorAll('.hud-module').forEach(m => {
+      setModuleVisible(m, true, { expand: true, focus: false });
+    });
+  });
+
+  document.getElementById('expandAllPanels').addEventListener('click', () => {
+    document.querySelectorAll('.hud-module:not([hidden])').forEach(m => setModuleCollapsed(m, false));
+  });
+
+  document.getElementById('collapseAllPanels').addEventListener('click', () => {
+    document.querySelectorAll('.hud-module:not([hidden])').forEach(m => setModuleCollapsed(m, true));
+  });
+
+  syncWorkspaceLayout();
+
+  // --- LÓGICA CORE OLLAMA, AUDIO, DOCUMENTOS Y YOUTUBE ---
+  function chunkSize() { return numCtx ? Math.max(6000, Math.floor((numCtx - 1500) * 3)) : CHUNK_DEFAULT; }
+
+  async function loadHealth() {
+    try { const res = await fetch('/api/health'); const data = await res.json(); numCtx = data.num_ctx || null; } catch (e) { numCtx = null; }
+  }
+
+  function splitText(text, size) {
+    const parts = []; let rest = text.trim();
+    while (rest.length > size) {
+      let cut = rest.lastIndexOf('\n', size);
+      if (cut < size * 0.5) cut = rest.lastIndexOf('. ', size);
+      if (cut < size * 0.5) cut = size;
+      parts.push(rest.slice(0, cut).trim()); rest = rest.slice(cut).trim();
+    }
+    if (rest) parts.push(rest);
+    return parts;
+  }
+
+  async function callOllama(messages) {
+    const res = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({model:modelSelect.value, messages})});
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Ollama no pudo responder.');
+    return data.text || '';
+  }
+
+  async function analyzeLong({kind, title, sourceNote, text, instructions, textLabel, source}) {
+    const size = chunkSize();
+    if (text.length <= size) {
+      await askOllama(`${instructions}\n\n${kind}: ${title}\n${sourceNote}\n\n${textLabel}:\n${text}`, source);
+      return;
+    }
+    const parts = splitText(text, size);
+    const notes = [];
+    for (let i = 0; i < parts.length; i++) {
+      setStatus(`Leyendo la parte ${i + 1} de ${parts.length}… (en este PC puede tardar)`);
+      const note = await callOllama([{role:'user', content:`Eres Rafael. Esta es la parte ${i + 1} de ${parts.length} de «${title}». Escribe notas breves en español con las ideas principales, los datos, cifras, fechas y nombres importantes y, si aparecen, las marcas de tiempo o las páginas. No inventes nada y no añadas introducción.\n\nPARTE ${i + 1}:\n${parts[i]}`}]);
+      notes.push(`Parte ${i + 1}: ${note.trim()}`);
+    }
+    let merged = notes.join('\n\n');
+    for (let round = 0; round < 3 && merged.length > size; round++) {
+      const groups = splitText(merged, size);
+      if (groups.length < 2) break;
+      const next = [];
+      for (let g = 0; g < groups.length; g++) {
+        setStatus(`Condensando las notas… (${g + 1} de ${groups.length})`);
+        next.push((await callOllama([{role:'user', content:`Condensa estas notas en español sin perder los datos importantes ni las marcas de tiempo o páginas:\n\n${groups[g]}`}])).trim());
+      }
+      const joined = next.join('\n\n');
+      if (joined.length >= merged.length) break;
+      merged = joined;
+    }
+    await askOllama(`${instructions}\n\n${kind}: ${title}\n${sourceNote} El texto era largo (${text.length.toLocaleString('es-ES')} caracteres), así que trabajas con notas de ${parts.length} partes.\n\nNOTAS DE TODO EL TEXTO:\n${merged.slice(0, size)}`, source);
+  }
+
+  function addDownload(name, text) {
+    const link = document.createElement('a');
+    link.className = 'dl';
+    link.download = name.replace(/\.[^.]+$/, '') + '-transcripcion.txt';
+    link.textContent = '⬇ Descargar la transcripción (.txt)';
+    link.href = typeof URL.createObjectURL === 'function'
+      ? URL.createObjectURL(new Blob([text], {type:'text/plain;charset=utf-8'}))
+      : 'data:text/plain;charset=utf-8,' + encodeURIComponent(text);
+    chat.lastElementChild.appendChild(link);
+  }
+
+  async function transcribeDocument(file) {
+    if (!file) return;
+    if (file.size > 50 * 1024 * 1024) { setStatus('El documento supera el límite de 50 MB.', true); return; }
+    youtubeButton.disabled = true; sendButton.disabled = true; recordButton.disabled = true;
+    setStatus(`Leyendo «${file.name}» en este PC…`);
+    try {
+      const res = await fetch('/api/document?name=' + encodeURIComponent(file.name), {method:'POST', headers:{'Content-Type':'application/octet-stream'}, body:file});
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'No se pudo leer el documento.');
+      const details = [`${data.chars.toLocaleString('es-ES')} caracteres`, data.pages ? `${data.pages} páginas` : '', `método: ${data.method}`].filter(Boolean).join(' · ');
+      addMessage('assistant', `Texto extraído de «${data.name}» (${details}).` + (data.warnings.length ? '\n⚠ ' + data.warnings.join('\n⚠ ') : ''), 'Documento');
+      addDownload(data.name, data.text);
+      if (summarizeBox.checked) {
+        await analyzeLong({kind:'Documento', title:data.name, sourceNote:`Texto obtenido mediante ${data.method}.`, text:data.text,
+          instructions:DOCUMENT_INSTRUCTIONS, textLabel:'DOCUMENTO COMPLETO', source:`Documento · ${data.name}`});
+      } else { setStatus('Documento transcrito. Puedes hacer preguntas o descargar el texto.'); }
+    } catch (e) { setStatus(e.message, true); }
+    finally { youtubeButton.disabled = false; sendButton.disabled = false; recordButton.disabled = false; }
+  }
+
+  function setStatus(message, error=false) {
+    statusBox.textContent = message;
+    statusBox.classList.toggle('error', error);
+  }
+
+  function addMessage(role, text, label) {
+    const welcome = chat.querySelector('.welcome');
+    if (welcome) welcome.remove();
+    const box = document.createElement('div');
+    box.className = `message ${role}`;
+    const heading = document.createElement('div');
+    heading.className = 'label';
+    heading.textContent = label || (role === 'user' ? 'Tú' : 'Rafael');
+    const body = document.createElement('div');
+    body.textContent = text;
+    box.append(heading, body);
+    chat.appendChild(box);
+    chat.scrollTop = chat.scrollHeight;
+    if (role === 'assistant' && speakReplies.checked && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+    }
+  }
+
+  async function loadModels() {
+    try {
+      const res = await fetch('/api/models');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Ollama no está disponible.');
+      modelSelect.replaceChildren();
+      for (const name of data.models) {
+        const option = document.createElement('option');
+        option.value = name; option.textContent = name;
+        modelSelect.appendChild(option);
+      }
+      modelSelect.value = data.default;
+      setStatus(data.models.length ? 'Ollama conectado y listo.' : 'No hay modelos descargados en Ollama.', !data.models.length);
+    } catch (e) { setStatus(e.message, true); }
+  }
+
+  async function askOllama(text, source='Tú') {
+    const message = text.trim();
+    if (!message) return;
+    addMessage('user', message, source);
+    conversation.push({role:'user', content:message});
+    promptBox.value = '';
+    sendButton.disabled = true;
+    recordButton.disabled = true;
+    setStatus('Rafael está pensando…');
+    try {
+      const res = await fetch('/api/chat', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({model:modelSelect.value, messages:conversation})
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Ollama no pudo responder.');
+      conversation.push({role:'assistant', content:data.text});
+      addMessage('assistant', data.text || '(Respuesta vacía)');
+      setStatus('Listo.');
+    } catch (e) { conversation.pop(); setStatus(e.message, true); }
+    finally { sendButton.disabled = false; recordButton.disabled = false; promptBox.focus(); }
+  }
+
+  async function transcribeAndAsk(blob, extension) {
+    if (!blob || !blob.size) { setStatus('No se recibió audio.', true); return; }
+    sendButton.disabled = true; recordButton.disabled = true;
+    setStatus('Whisper está transcribiendo en este PC…');
+    try {
+      const res = await fetch(`/api/transcribe?ext=${encodeURIComponent(extension)}`, {
+        method:'POST', headers:{'Content-Type':blob.type || 'application/octet-stream'}, body:blob
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Whisper no pudo transcribir.');
+      if (!data.text) throw new Error('No se detectó voz en el audio.');
+      setStatus('Transcripción lista. Enviando el texto a Ollama…');
+      sendButton.disabled = false; recordButton.disabled = false;
+      if (data.text.length > chunkSize()) {
+        await analyzeLong({kind:'Audio', title:'audio transcrito', sourceNote:'Transcripción obtenida con Whisper local.', text:data.text,
+          instructions:AUDIO_INSTRUCTIONS, textLabel:'TRANSCRIPCIÓN COMPLETA', source:'Audio largo · Whisper'});
+      } else {
+        await askOllama(data.text, 'Tú · voz transcrita');
+      }
+    } catch (e) { setStatus(e.message, true); sendButton.disabled = false; recordButton.disabled = false; }
+  }
+
+  async function transcribeYoutube() {
+    const url = youtubeInput.value.trim();
+    if (!url) { setStatus('Pega un enlace de YouTube.', true); youtubeInput.focus(); return; }
+    youtubeButton.disabled = true; sendButton.disabled = true; recordButton.disabled = true;
+    setStatus('Buscando subtítulos en YouTube… Si no hay, Rafael usará Whisper en este PC.');
+    try {
+      const res = await fetch('/api/youtube', {
+        method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url})
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'No se pudo transcribir el vídeo.');
+      if (!data.text) throw new Error('No se detectó voz ni subtítulos en el vídeo.');
+      youtubeInput.value = '';
+      const source = data.source === 'subtítulos' ? `subtítulos ${data.language}` : 'Whisper local';
+      await analyzeLong({kind:'Vídeo', title:data.title, sourceNote:`Transcripción obtenida mediante ${source}.`, text:data.text,
+        instructions:YOUTUBE_INSTRUCTIONS, textLabel:'TRANSCRIPCIÓN COMPLETA', source:`Agente YouTube · ${data.title}`});
+    } catch (e) { setStatus(e.message, true); }
+    finally { youtubeButton.disabled = false; sendButton.disabled = false; recordButton.disabled = false; }
+  }
+
+  // --- CONEXIONES MCP ---
+  const lifeProvider = document.getElementById("lifeProvider");
+  const lifeUrl = document.getElementById("lifeUrl");
+  const lifeToken = document.getElementById("lifeToken");
+  const lifeOAuthFields = document.getElementById("lifeOAuthFields");
+  const lifeClientId = document.getElementById("lifeClientId");
+  const lifeClientSecret = document.getElementById("lifeClientSecret");
+  const lifeRedirect = document.getElementById("lifeRedirect");
+  lifeRedirect.value = location.origin.replace("localhost", "127.0.0.1") + "/oauth/callback";
+  const oauthProviders = new Set(["notion","gmail","interactive_brokers"]);
+
+  function updateOAuthFields(){
+    const provider = lifeProvider.value, enabled = oauthProviders.has(provider);
+    lifeOAuthFields.hidden = !enabled;
+    const help = document.getElementById("lifeOAuthHelp");
+    const helpText = {
+      notion: "Rafael abrirá el inicio de sesión de Notion y pedirá permiso para tu espacio de trabajo. No escribas aquí tu contraseña.",
+      gmail: "Crea un cliente OAuth de tipo aplicación web en Google Cloud y añade la URL de retorno mostrada. Usa el ámbito de solo lectura de Gmail.",
+      interactive_brokers: "Rafael intentará descubrir el inicio de sesión oficial. Autoriza solo en la página de Interactive Brokers."
+    };
+    help.textContent = helpText[provider] || "";
+    lifeToken.parentElement.hidden = enabled;
+  }
+
+  const lifeStatus = document.getElementById("lifeStatus");
+  const lifeToolList = document.getElementById("lifeToolList");
+  const lifeCall = document.getElementById("lifeCall");
+  const lifeResult = document.getElementById("lifeResult");
+  const lifeDefaults = {
+    notion: "https://mcp.notion.com/mcp",
+    obsidian: "http://127.0.0.1:27123/mcp",
+    gmail: "https://gmailmcp.googleapis.com/mcp/v1",
+    perplexity: "https://api.perplexity.ai/mcp",
+    interactive_brokers: "https://api.ibkr.com/v1/api/mcp-public"
+  };
+  let selectedLifeTool = null;
+
+  async function refreshLifeStatus() {
+    try {
+      const response = await fetch("/api/life", {cache:"no-store"});
+      const data = await response.json();
+      const providers = data.providers || {};
+      lifeUrl.value = providers[lifeProvider.value]?.url || lifeDefaults[lifeProvider.value];
+      lifeStatus.textContent = Object.values(providers).map(item => item.name + ": " + item.status).join(" · ");
+      updateOAuthFields();
+    } catch (error) { lifeStatus.textContent = "No se pudo leer la configuración MCP."; }
+  }
+
+  lifeProvider.addEventListener("change", () => {
+    lifeToolList.replaceChildren();
+    lifeCall.hidden = true;
+    lifeToken.value = "";
+    lifeClientId.value = "";
+    lifeClientSecret.value = "";
+    refreshLifeStatus();
+    updateOAuthFields();
+  });
+
+  document.getElementById("saveLife").addEventListener("click", async () => {
+    try {
+      const response = await fetch("/api/life/config", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({provider:lifeProvider.value, url:lifeUrl.value, token:lifeToken.value})
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "No se pudo guardar.");
+      lifeToken.value = "";
+      await refreshLifeStatus();
+      lifeStatus.textContent += " · conexión guardada";
+    } catch(error) { lifeStatus.textContent = error.message; }
+  });
+
+  document.getElementById("authorizeLife").addEventListener("click", async () => {
+    const authTab = window.open("about:blank", "rafael-oauth");
+    lifeStatus.textContent = "Preparando la autorización segura…";
+    try {
+      const response = await fetch("/api/life/auth/start", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({provider:lifeProvider.value, url:lifeUrl.value, client_id:lifeClientId.value.trim(), client_secret:lifeClientSecret.value})
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "No se pudo iniciar la autorización.");
+      if (authTab) authTab.location = data.authorization_url;
+      else window.location.href = data.authorization_url;
+      lifeStatus.textContent = "Completa el permiso en el navegador. Rafael guardará la autorización cifrada al volver.";
+      let tries = 0;
+      const timer = setInterval(async () => {
+        tries++;
+        await refreshLifeStatus();
+        if (lifeStatus.textContent.includes("Conectado · OAuth") || tries >= 90) clearInterval(timer);
+      }, 2000);
+    } catch(error) { if (authTab) authTab.close(); lifeStatus.textContent = error.message; }
+  });
+
+  document.getElementById("loadLifeTools").addEventListener("click", async () => {
+    lifeToolList.replaceChildren();
+    lifeCall.hidden = true;
+    lifeStatus.textContent = "Conectando y consultando herramientas…";
+    try {
+      const response = await fetch("/api/life/tools?provider=" + encodeURIComponent(lifeProvider.value), {cache:"no-store"});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "No se pudo conectar.");
+      lifeStatus.textContent = data.name + ": " + data.tools.length + " herramienta(s) disponibles.";
+      for (const tool of data.tools) {
+        const card = document.createElement("div");
+        card.className = "sub-card flex items-start justify-between gap-2";
+        const info = document.createElement("div");
+        const title = document.createElement("b");
+        title.className = "text-xs text-white block";
+        title.textContent = tool.name;
+        const desc = document.createElement("small");
+        desc.className = "text-[11px] text-slate-400 block";
+        desc.textContent = (tool.readOnly ? "Lectura" : "Modifica datos") + (tool.destructive ? " · destructiva" : "") + " · " + tool.description;
+        info.append(title, desc);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "hud-btn py-1 px-2 text-xs";
+        button.textContent = "Usar";
+        button.addEventListener("click", () => {
+          selectedLifeTool = tool;
+          document.getElementById("lifeSelectedTool").textContent = data.name + " · " + tool.name;
+          document.getElementById("lifeArguments").value = "{}";
+          lifeResult.hidden = true;
+          lifeCall.hidden = false;
+          lifeCall.scrollIntoView({behavior:"smooth", block:"nearest"});
+        });
+        card.append(info, button);
+        lifeToolList.append(card);
+      }
+    } catch(error) { lifeStatus.textContent = error.message; }
+  });
+
+  document.getElementById("runLifeTool").addEventListener("click", async () => {
+    if (!selectedLifeTool) return;
+    let args;
+    try {
+      args = JSON.parse(document.getElementById("lifeArguments").value || "{}");
+      if (!args || Array.isArray(args) || typeof args !== "object") throw new Error();
+    } catch {
+      lifeStatus.textContent = "Los argumentos deben ser un objeto JSON.";
+      return;
+    }
+    const write = !selectedLifeTool.readOnly || selectedLifeTool.destructive;
+    if (write && !confirm("Esta herramienta puede modificar datos en " + lifeProvider.options[lifeProvider.selectedIndex].text + ". ¿Confirmas la acción?")) return;
+    try {
+      lifeStatus.textContent = "Ejecutando herramienta…";
+      const response = await fetch("/api/life/call", {
+        method:"POST",
+        headers:{"Content-Type":"application/json", ...(write ? {"X-Rafael-Approved":"yes"} : {})},
+        body:JSON.stringify({provider:lifeProvider.value, name:selectedLifeTool.name, arguments:args})
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "La herramienta no pudo ejecutarse.");
+      lifeResult.textContent = JSON.stringify(data.result, null, 2);
+      lifeResult.hidden = false;
+      lifeStatus.textContent = "Acción completada.";
+    } catch(error) { lifeStatus.textContent = error.message; }
+  });
+
+  // --- SISTEMA ---
+  async function refreshSystem() {
+    const status = document.getElementById("systemStatus"), grid = document.getElementById("systemGrid");
+    status.textContent = "Comprobando servicios…";
+    grid.replaceChildren();
+    try {
+      const [hRes, cRes] = await Promise.all([fetch("/api/health", {cache:"no-store"}), fetch("/api/life", {cache:"no-store"})]);
+      const h = await hRes.json(), c = await cRes.json(), p = c.providers || {};
+      const items = [
+        ["Chat local · Ollama", h.ollama?.ok ? "Activo · " + (h.ollama.models || []).join(", ") : "No responde"],
+        ["Audio y YouTube", (h.whisper?.exe ? "Whisper listo" : "Whisper no disponible") + " · " + (h.youtube?.yt_dlp ? "yt-dlp listo" : "yt-dlp no disponible")],
+        ["Documentos y OCR", (h.documents?.pypdf ? "PDF texto" : "PDF sin pypdf") + " · " + (h.documents?.windows_ocr ? "OCR Windows disponible" : "OCR no disponible")],
+        ["Generación imágenes", h.imagegen?.listening ? "Servidor activo" : "Servidor detenido"],
+        ["Mercados", "Kraken público y TradingView · lectura"],
+        ["Noticias", "Es Diari de Menorca y El Economista · RSS"]
+      ];
+      for (const [, value] of Object.entries(p)) items.push([value.name, "MCP · " + value.status]);
+      for (const [name, value] of items) {
+        const card = document.createElement("div");
+        card.className = "sub-card";
+        const title = document.createElement("b");
+        title.className = "text-xs text-white block";
+        title.textContent = name;
+        const detail = document.createElement("small");
+        detail.className = "text-[11px] text-slate-400 block mt-0.5";
+        detail.textContent = value;
+        card.append(title, detail);
+        grid.append(card);
+      }
+      status.textContent = "Estado actualizado · " + new Date().toLocaleTimeString("es-ES", {hour:"2-digit", minute:"2-digit"});
+    } catch(error) { status.textContent = "No se pudo completar el diagnóstico: " + error.message; }
+  }
+
+  document.getElementById("refreshSystem").addEventListener("click", refreshSystem);
+  document.getElementById("startImagegen").addEventListener("click", async () => {
+    const status = document.getElementById("imagegenStartStatus"), button = document.getElementById("startImagegen"), tab = window.open("about:blank", "rafael-imagegen");
+    button.disabled = true;
+    status.textContent = "Iniciando el generador…";
+    try {
+      const response = await fetch("/api/system/imagegen/start", {method:"POST"});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "No se pudo iniciar el generador.");
+      if (tab) tab.location = data.url;
+      else window.location.href = data.url;
+      status.textContent = data.message || "Generador abierto. ComfyUI puede tardar al iniciar.";
+      setTimeout(refreshSystem, 2500);
+    } catch(error) { if (tab) tab.close(); status.textContent = error.message; }
+    finally { button.disabled = false; }
+  });
+
+  function openConfig() {
+    const mod = document.getElementById("lifeTools");
+    setModuleVisible(mod, true, { expand: true, focus: true });
+  }
+  document.getElementById("openConnections").addEventListener("click", openConfig);
+  document.getElementById("openSystemConfig").addEventListener("click", openConfig);
+
+  // --- VIDA: RELOJ, TIEMPO, NOTION Y GMAIL ---
+  const clockBox = document.getElementById("panelClock");
+  function tickClock() {
+    const now = new Date();
+    clockBox.textContent = now.toLocaleDateString("es-ES", {weekday:"short", day:"numeric", month:"short"}) + " · " + now.toLocaleTimeString("es-ES", {hour:"2-digit", minute:"2-digit", second:"2-digit"});
+  }
+  tickClock();
+  setInterval(tickClock, 1000);
+
+  function weatherDescription(code) {
+    const names = {0:"Despejado",1:"Mayormente despejado",2:"Parcialmente nublado",3:"Nublado",45:"Niebla",48:"Niebla",51:"Llovizna",53:"Llovizna",55:"Llovizna",61:"Lluvia",63:"Lluvia",65:"Lluvia intensa",71:"Nieve",73:"Nieve",75:"Nieve",80:"Chubascos",81:"Chubascos",82:"Chubascos fuertes",95:"Tormenta",96:"Tormenta",99:"Tormenta"};
+    return names[code] || "Tiempo actual";
+  }
+
+  async function refreshWeather() {
+    const status = document.getElementById("weatherStatus"), box = document.getElementById("weatherResult");
+    status.textContent = "Consultando el tiempo…";
+    try {
+      const place = document.getElementById("weatherLocation").value.trim() || "Maó";
+      const res = await fetch("/api/panels/weather?location=" + encodeURIComponent(place), {cache:"no-store"});
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "No se pudo consultar el tiempo.");
+      const c = data.current || {}, d = data.daily || {};
+      status.textContent = data.location + " · " + new Date(data.updated).toLocaleTimeString("es-ES", {hour:"2-digit", minute:"2-digit"});
+      box.textContent = (c.temperature_2m ?? "—") + " °C · " + weatherDescription(c.weather_code) + " · sensación " + (c.apparent_temperature ?? "—") + " °C · viento " + (c.wind_speed_10m ?? "—") + " km/h · mín/máx " + (d.temperature_2m_min?.[0] ?? "—") + "° / " + (d.temperature_2m_max?.[0] ?? "—") + "°";
+    } catch(error) { status.textContent = error.message; box.textContent = ""; }
+  }
+  document.getElementById("refreshWeather").addEventListener("click", refreshWeather);
+
+  async function refreshNotion() {
+    const status = document.getElementById("notionStatus"), box = document.getElementById("notionItems");
+    box.replaceChildren();
+    status.textContent = "Buscando en Notion…";
+    try {
+      const q = document.getElementById("notionQuery").value.trim() || "tareas agenda calendario";
+      const res = await fetch("/api/panels/notion?query=" + encodeURIComponent(q), {cache:"no-store"});
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "No se pudo consultar Notion.");
+      status.textContent = "Notion · resultados de " + data.tool + " para «" + data.query + "».";
+      const payload = data.data || {};
+      const candidates = payload.results || payload.pages || payload.data_sources || payload.items || [];
+      if (Array.isArray(candidates) && candidates.length) {
+        for (const item of candidates.slice(0, 20)) {
+          const row = document.createElement("div");
+          row.className = "p-2.5 rounded-lg bg-[#050a16] border border-sky-500/20";
+          const title = document.createElement(item.url ? "a" : "b");
+          title.className = "text-xs font-semibold text-[#00f0ff] block hover:underline";
+          title.textContent = item.title || item.name || item.id || "Elemento de Notion";
+          if (item.url) { title.href = item.url; title.target = "_blank"; title.rel = "noopener noreferrer"; }
+          const meta = document.createElement("small");
+          meta.className = "text-[11px] text-slate-400 block mt-0.5";
+          meta.textContent = [item.object || item.type || "Notion", item.last_edited_time || item.updated || ""].filter(Boolean).join(" · ");
+          row.append(title, meta);
+          box.append(row);
+        }
+      } else {
+        const pre = document.createElement("pre");
+        pre.className = "text-[11px] font-mono-hud bg-slate-950 p-2 rounded overflow-auto";
+        pre.textContent = JSON.stringify(payload, null, 2);
+        box.append(pre);
+      }
+    } catch(error) { status.textContent = error.message; }
+  }
+  document.getElementById("refreshNotion").addEventListener("click", refreshNotion);
+
+  async function refreshMail() {
+    const status = document.getElementById("mailStatus"), box = document.getElementById("mailItems");
+    box.replaceChildren();
+    status.textContent = "Consultando los importantes sin leer…";
+    try {
+      const res = await fetch("/api/panels/mail", {cache:"no-store"});
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "No se pudo consultar Gmail.");
+      status.textContent = data.count + " correo(s) sin leer e importantes.";
+      if (!data.emails.length) { status.textContent = "No hay correos que coincidan."; return; }
+      for (const mail of data.emails) {
+        const row = document.createElement("div");
+        row.className = "p-2.5 rounded-lg bg-[#050a16] border border-emerald-500/20";
+        const sender = document.createElement("b");
+        sender.className = "text-xs text-white block";
+        sender.textContent = mail.sender || "Remitente no disponible";
+        const subject = document.createElement(mail.url ? "a" : "b");
+        subject.className = "text-xs font-medium text-[#00f0ff] block hover:underline mt-0.5";
+        subject.textContent = mail.subject || "(sin asunto)";
+        if (mail.url) { subject.href = mail.url; subject.target = "_blank"; subject.rel = "noopener noreferrer"; }
+        const details = document.createElement("small");
+        details.className = "text-[11px] text-slate-400 block mt-0.5";
+        details.textContent = (mail.date ? mail.date + " · " : "") + mail.snippet;
+        row.append(sender, subject, details);
+        box.append(row);
+      }
+    } catch(error) { status.textContent = error.message; }
+  }
+  document.getElementById("refreshMail").addEventListener("click", refreshMail);
+
+  // --- MERCADOS CON SPARKLINES SVG DINÁMICOS Y TRADINGVIEW ---
+  function buildSparklineSVG(coin, index) {
+    const last = Number(coin.last) || 100;
+    const high = Number(coin.high) || last * 1.02;
+    const low = Number(coin.low) || last * 0.98;
+    const pct = Number(coin.change_pct) || 0;
+    const isUp = pct >= 0;
+    const stroke = isUp ? "#10b981" : "#fb7185";
+    const gradId = `sparkGrad_${index}_${Math.random().toString(36).slice(2, 6)}`;
+
+    // Generar curva realista acotada entre low y high terminando en last
+    const span = Math.max(high - low, last * 0.005);
+    const normLast = Math.min(1, Math.max(0, (last - low) / span));
+    const startVal = isUp ? Math.max(0.08, normLast - 0.35) : Math.min(0.92, normLast + 0.35);
+    const seed = (coin.symbol || "BTC").split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+
+    const pts = [];
+    const steps = 12;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const base = startVal + (normLast - startVal) * t;
+      const wave = i === 0 || i === steps ? 0 : Math.sin(i * 1.45 + seed) * 0.14;
+      const yNorm = Math.min(0.95, Math.max(0.05, base + wave));
+      const x = (i / steps) * 120;
+      const y = 34 - yNorm * 28;
+      pts.push([x.toFixed(1), y.toFixed(1)]);
+    }
+
+    const lineD = pts.map((p, idx) => (idx === 0 ? `M ${p[0]} ${p[1]}` : `L ${p[0]} ${p[1]}`)).join(" ");
+    const areaD = `${lineD} L 120 36 L 0 36 Z`;
+
+    return `
+      <svg viewBox="0 0 120 36" class="w-full h-9 mt-2 overflow-visible" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${stroke}" stop-opacity="0.35"/>
+            <stop offset="100%" stop-color="${stroke}" stop-opacity="0.0"/>
+          </linearGradient>
+        </defs>
+        <path d="${areaD}" fill="url(#${gradId})"></path>
+        <path d="${lineD}" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+        <circle cx="${pts[pts.length - 1][0]}" cy="${pts[pts.length - 1][1]}" r="2.8" fill="${stroke}"></circle>
+      </svg>
+    `;
+  }
+
+  function loadTradingViewSymbol(symbolInput) {
+    const symbol = (symbolInput || document.getElementById("tvSymbol").value).trim().toUpperCase();
+    if (!/^[A-Z0-9:_-]{2,32}$/.test(symbol)) {
+      document.getElementById("marketStatus").textContent = "Símbolo de TradingView no válido.";
+      return;
+    }
+    document.getElementById("tvSymbol").value = symbol;
+    const q = new URLSearchParams({
+      symbol,
+      interval: "60",
+      theme: "dark",
+      style: "1",
+      timezone: "Europe/Madrid",
+      withdateranges: "1",
+      hide_top_toolbar: "false",
+      hide_legend: "false",
+      locale: "es"
+    });
+    const frame = document.getElementById("tvChart");
+    frame.src = "https://www.tradingview.com/widgetembed/?" + q.toString();
+    frame.hidden = false;
+  }
+
+  async function refreshMarkets() {
+    const status = document.getElementById("marketStatus"), box = document.getElementById("marketItems");
+    status.textContent = "Consultando Kraken…";
+    box.replaceChildren();
+    try {
+      const res = await fetch("/api/panels/markets", {cache:"no-store"});
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "No se pudieron consultar los precios.");
+
+      (data.prices || []).forEach((coin, idx) => {
+        const pct = Number(coin.change_pct ?? 0);
+        const isUp = pct >= 0;
+        const last = Number(coin.last) || 0;
+        const high = Number(coin.high) || last;
+        const low = Number(coin.low) || last;
+        const rangePos = high > low ? Math.min(100, Math.max(0, ((last - low) / (high - low)) * 100)) : 50;
+
+        const item = document.createElement("div");
+        item.className = "market-card";
+        item.title = `Ver gráfico de ${coin.name} en TradingView`;
+        item.innerHTML = `
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-xs font-bold text-white">${coin.symbol}</span>
+            <span class="text-[11px] font-mono-hud px-1.5 py-0.5 rounded ${isUp ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'}">
+              ${isUp ? '+' : ''}${pct} %
+            </span>
+          </div>
+          <div class="text-[11px] text-slate-400 truncate">${coin.name}</div>
+          <div class="text-base font-extrabold text-[#00f0ff] font-mono-hud mt-1">
+            ${last.toLocaleString("es-ES", {style:"currency", currency:"EUR", maximumFractionDigits:4})}
+          </div>
+          ${buildSparklineSVG(coin, idx)}
+          <div class="mt-2">
+            <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full rounded-full bg-gradient-to-r from-[#3b82f6] to-[#00f0ff]" style="width:${rangePos.toFixed(0)}%"></div>
+            </div>
+            <div class="flex justify-between text-[10px] font-mono-hud text-slate-400 mt-1">
+              <span>Mín ${low.toLocaleString("es-ES", {maximumFractionDigits:2})}</span>
+              <span>Máx ${high.toLocaleString("es-ES", {maximumFractionDigits:2})}</span>
+            </div>
+          </div>
+        `;
+        item.addEventListener("click", () => {
+          const cleanSym = (coin.symbol || "BTC").replace(/[^A-Z0-9]/gi, "").toUpperCase();
+          loadTradingViewSymbol(`KRAKEN:${cleanSym}EUR`);
+        });
+        box.append(item);
+      });
+
+      status.textContent = "Kraken · solo lectura · " + new Date(data.updated).toLocaleTimeString("es-ES", {hour:"2-digit", minute:"2-digit"});
+    } catch(error) { status.textContent = error.message; }
+  }
+
+  document.getElementById("refreshMarkets").addEventListener("click", refreshMarkets);
+  document.getElementById("loadChart").addEventListener("click", () => loadTradingViewSymbol());
+  document.querySelectorAll(".tv-preset").forEach(btn => {
+    btn.addEventListener("click", () => loadTradingViewSymbol(btn.dataset.symbol));
+  });
+
+  async function refreshIBKR() {
+    const box = document.getElementById("ibkrStatus");
+    try {
+      const res = await fetch("/api/panels/ibkr", {cache:"no-store"});
+      const data = await res.json();
+      box.textContent = data.status;
+    } catch(error) { box.textContent = "IBKR MCP requiere autorización OAuth."; }
+  }
+
+  // --- NOTICIAS CON EXTRACCIÓN DE IMÁGENES Y FALLBACK VISUAL ---
+  function extractArticleImage(article) {
+    if (article.image && typeof article.image === "string") return article.image;
+    if (article.thumbnail && typeof article.thumbnail === "string") return article.thumbnail;
+    if (article.enclosure && typeof article.enclosure === "string") return article.enclosure;
+    if (article.enclosure?.url) return article.enclosure.url;
+    const htmlBlob = `${article.summary || ""} ${article.description || ""} ${article.content || ""}`;
+    const match = htmlBlob.match(/<img[^>]+src=["']([^"']+)["']/i);
+    return match ? match[1] : null;
+  }
+
+  function stripHtml(text) {
+    if (!text) return "";
+    const tmp = document.createElement("div");
+    tmp.innerHTML = text;
+    return (tmp.textContent || tmp.innerText || "").trim();
+  }
+
+  async function refreshNews() {
+    const status = document.getElementById("newsStatus"), box = document.getElementById("newsFeeds");
+    status.textContent = "Actualizando titulares visuales…";
+    box.replaceChildren();
+    try {
+      const res = await fetch("/api/panels/news", {cache:"no-store"});
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "No se pudieron cargar las noticias.");
+
+      for (const feed of data.feeds || []) {
+        const col = document.createElement("div");
+        col.className = "flex flex-col gap-2.5";
+
+        const header = document.createElement("div");
+        header.className = "flex items-center justify-between px-1";
+        header.innerHTML = `
+          <h3 class="text-xs font-bold uppercase tracking-wider text-purple-300">${feed.source}</h3>
+          <span class="text-[11px] font-mono-hud text-slate-400">${(feed.items || []).length} titulares</span>
+        `;
+        col.append(header);
+
+        if (!feed.items || !feed.items.length) {
+          const empty = document.createElement("div");
+          empty.className = "sub-card text-xs text-slate-400";
+          empty.textContent = "No hay titulares disponibles en este momento.";
+          col.append(empty);
+        }
+
+        for (const article of (feed.items || []).slice(0, 6)) {
+          const imgUrl = extractArticleImage(article);
+          const cleanSummary = stripHtml(article.summary);
+          const card = document.createElement("article");
+          card.className = "news-article-card";
+
+          const thumbWrap = document.createElement("div");
+          thumbWrap.className = "news-thumb-wrap";
+
+          if (imgUrl) {
+            const img = document.createElement("img");
+            img.src = imgUrl;
+            img.alt = article.title || "Imagen de noticia";
+            img.loading = "lazy";
+            img.onerror = function() {
+              this.remove();
+              thumbWrap.innerHTML = `
+                <div class="w-full h-full flex flex-col justify-between p-3 bg-gradient-to-br from-[#0f172a] via-[#1e1b4b] to-[#083344]">
+                  <span class="text-[10px] font-mono-hud uppercase tracking-widest text-[#00f0ff]">${feed.source}</span>
+                  <span class="text-xs font-bold text-white/90 line-clamp-2">${article.title || "Actualidad"}</span>
+                </div>
+              `;
+            };
+            thumbWrap.append(img);
+          } else {
+            thumbWrap.innerHTML = `
+              <div class="w-full h-full flex flex-col justify-between p-3 bg-gradient-to-br from-[#0f172a] via-[#1e1b4b] to-[#083344]">
+                <span class="text-[10px] font-mono-hud uppercase tracking-widest text-[#00f0ff]">${feed.source}</span>
+                <span class="text-xs font-bold text-white/90 line-clamp-2">${article.title || "Actualidad"}</span>
+              </div>
+            `;
+          }
+
+          const body = document.createElement("div");
+          body.className = "p-3 flex flex-col gap-1.5";
+
+          const link = document.createElement("a");
+          link.href = article.link;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.className = "text-xs sm:text-sm font-bold text-white hover:text-[#00f0ff] transition-colors leading-snug";
+          link.textContent = article.title;
+
+          const meta = document.createElement("p");
+          meta.className = "text-[11px] text-slate-400 leading-relaxed line-clamp-2";
+          meta.textContent = (article.published ? article.published + " · " : "") + cleanSummary;
+
+          body.append(link, meta);
+          card.append(thumbWrap, body);
+          col.append(card);
+        }
+
+        box.append(col);
+      }
+
+      status.textContent = "Titulares RSS · actualizado " + new Date(data.updated).toLocaleTimeString("es-ES", {hour:"2-digit", minute:"2-digit"});
+      if (data.errors?.length) status.textContent += " · alguna fuente no respondió.";
+    } catch(error) { status.textContent = error.message; }
+  }
+
+  document.getElementById("refreshNews").addEventListener("click", refreshNews);
+
+  document.getElementById("searchPerplexity").addEventListener("click", async () => {
+    const query = document.getElementById("perplexityQuery").value.trim(), status = document.getElementById("perplexityStatus"), box = document.getElementById("perplexityResults");
+    if (!query) { status.textContent = "Escribe una consulta."; return; }
+    status.textContent = "Buscando en Perplexity…";
+    box.hidden = true;
+    try {
+      const res = await fetch("/api/panels/perplexity", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({query})
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "No se pudo consultar Perplexity.");
+      box.textContent = JSON.stringify(data.result, null, 2);
+      box.hidden = false;
+      status.textContent = "Resultados de Perplexity MCP.";
+    } catch(error) { status.textContent = error.message; }
+  });
+
+  // --- WEB Y CONTROL DEL PC ---
+  document.getElementById('openWeb').addEventListener('click', () => {
+    let url;
+    try { url = new URL(document.getElementById('webUrl').value.trim()); }
+    catch { setStatus('Escribe una dirección web válida.', true); return; }
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') { setStatus('Solo se permiten sitios web HTTP o HTTPS.', true); return; }
+    if (!confirm(`Abrir ${url.href} en una pestaña nueva? Comprueba el sitio antes de introducir contraseñas o datos personales.`)) return;
+    window.open(url.href, '_blank', 'noopener,noreferrer');
+  });
+
+  const desktopScreen = document.getElementById("desktopScreen");
+  let desktopPoint = null, desktopSelection = null, desktopCopiedText = "", dragOrigin = null;
+
+  function screenPoint(event) {
+    const rect = desktopScreen.getBoundingClientRect();
+    return {
+      x: Math.max(0, Math.round((event.clientX - rect.left) * desktopScreen.naturalWidth / rect.width)),
+      y: Math.max(0, Math.round((event.clientY - rect.top) * desktopScreen.naturalHeight / rect.height))
+    };
+  }
+
+  desktopScreen.addEventListener("pointerdown", event => {
+    dragOrigin = screenPoint(event);
+    desktopScreen.setPointerCapture(event.pointerId);
+  });
+
+  desktopScreen.addEventListener("pointerup", event => {
+    if (!dragOrigin) return;
+    const end = screenPoint(event), start = dragOrigin;
+    dragOrigin = null;
+    if (Math.abs(end.x - start.x) + Math.abs(end.y - start.y) < 8) {
+      desktopPoint = start;
+      desktopSelection = null;
+      document.getElementById("pcCoordinates").textContent = `Punto seleccionado: ${start.x}, ${start.y}`;
+    } else {
+      desktopSelection = {x:start.x, y:start.y, x2:end.x, y2:end.y};
+      desktopPoint = null;
+      document.getElementById("pcCoordinates").textContent = `Área marcada: ${start.x}, ${start.y} → ${end.x}, ${end.y}`;
+    }
+  });
+
+  document.getElementById("captureDesktop").addEventListener("click", async () => {
+    if (!confirm("Rafael ocultará su ventana brevemente para capturar la pantalla. Puede mostrar contenido privado; la imagen se procesa solo en este PC y no se envía a Ollama. ¿Continuar?")) return;
+    try {
+      const response = await fetch("/api/desktop/screen", {headers:{"X-Rafael-Approved":"yes"}, cache:"no-store"});
+      if (!response.ok) throw new Error((await response.json()).error || "No se pudo capturar la pantalla.");
+      const old = desktopScreen.src;
+      desktopScreen.src = URL.createObjectURL(await response.blob());
+      if (old.startsWith("blob:")) URL.revokeObjectURL(old);
+      desktopScreen.hidden = false;
+      document.getElementById("desktopActions").hidden = false;
+      desktopPoint = null;
+      desktopSelection = null;
+      setStatus("Captura local lista. Selecciona el punto o texto y confirma cada acción.");
+    } catch (error) { setStatus(error.message, true); }
+  });
+
+  async function desktopAction(payload, confirmation) {
+    if (!confirm(confirmation)) return null;
+    const response = await fetch("/api/desktop", {
+      method:"POST",
+      headers:{"Content-Type":"application/json", "X-Rafael-Approved":"yes"},
+      body:JSON.stringify(payload)
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Acción rechazada.");
+    return result;
+  }
+
+  document.getElementById("pcClick").addEventListener("click", async () => {
+    if (!desktopPoint) { setStatus("Selecciona primero un punto de la captura.", true); return; }
+    try {
+      await desktopAction({action:"click", ...desktopPoint}, `Rafael hará clic en ${desktopPoint.x}, ${desktopPoint.y}. ¿Confirmas el clic?`);
+      setStatus("Clic enviado. Captura de nuevo para revisar el resultado.");
+    } catch (error) { setStatus(error.message, true); }
+  });
+
+  document.getElementById("pcSelect").addEventListener("click", async () => {
+    if (!desktopSelection) { setStatus("Arrastra sobre la captura para marcar un área primero.", true); return; }
+    try {
+      await desktopAction({action:"select", ...desktopSelection}, "Rafael arrastrará para seleccionar el área marcada en la aplicación. ¿Continuar?");
+      setStatus("Área seleccionada. Ya puedes copiarla.");
+    } catch (error) { setStatus(error.message, true); }
+  });
+
+  document.getElementById("pcType").addEventListener("click", async () => {
+    const text = document.getElementById("pcText").value;
+    if (!text.trim()) { setStatus("Escribe el texto que quieres introducir.", true); return; }
+    try {
+      await desktopAction({action:"type", text}, "Rafael escribirá este texto en la aplicación activa:\n\n" + text + "\n\n¿Continuar?");
+      setStatus("Texto escrito. Captura de nuevo para revisar.");
+    } catch (error) { setStatus(error.message, true); }
+  });
+
+  document.querySelectorAll("[data-pc-key]").forEach(button => button.addEventListener("click", async () => {
+    const key = button.dataset.pcKey, labels = {backspace:"Retroceso", delete:"Suprimir", undo:"Deshacer (Ctrl+Z)", redo:"Rehacer (Ctrl+Y)"};
+    try {
+      await desktopAction({action:"key", key}, `Rafael enviará ${labels[key]} a la aplicación activa. ¿Continuar?`);
+      setStatus(`${labels[key]} enviado.`);
+    } catch (error) { setStatus(error.message, true); }
+  }));
+
+  document.getElementById("pcCopy").addEventListener("click", async () => {
+    try {
+      const result = await desktopAction({action:"copy"}, "Rafael copiará la selección de la aplicación que estaba activa. ¿Continuar?");
+      if (result) {
+        desktopCopiedText = result.text || "";
+        const preview = document.getElementById("pcCopied");
+        preview.textContent = desktopCopiedText || "El portapapeles no contiene texto.";
+        preview.hidden = false;
+        document.getElementById("pcPaste").disabled = !desktopCopiedText;
+        setStatus(desktopCopiedText ? "Texto copiado al panel local de Rafael." : "No se encontró texto en el portapapeles.");
+      }
+    } catch (error) { setStatus(error.message, true); }
+  });
+
+  document.getElementById("pcPaste").addEventListener("click", async () => {
+    if (!desktopCopiedText) return;
+    try {
+      await desktopAction({action:"paste"}, "Rafael pegará el contenido copiado en la aplicación activa.\n\nVista previa:\n" + desktopCopiedText.slice(0, 500));
+      setStatus("Pegado enviado. Captura de nuevo para revisar.");
+    } catch (error) { setStatus(error.message, true); }
+  });
+
+  document.querySelectorAll("[data-desktop-app]").forEach(button => button.addEventListener("click", async () => {
+    const names = {notepad:"Bloc de notas", calculator:"Calculadora", files:"tu carpeta personal"}, app = button.dataset.desktopApp;
+    try {
+      await desktopAction({action:"open", app}, `Rafael abrirá ${names[app]}. No modificará archivos. ¿Continuar?`);
+      setStatus(`${names[app]} abierto.`);
+    } catch (error) { setStatus(error.message, true); }
+  }));
+
+  // --- EVENTOS DE ENVÍO, ARCHIVOS Y GRABACIÓN DE VOZ ---
+  youtubeButton.addEventListener('click', transcribeYoutube);
+  youtubeInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); transcribeYoutube(); } });
+  sendButton.addEventListener('click', () => askOllama(promptBox.value));
+  promptBox.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); askOllama(promptBox.value); }
+  });
+
+  document.getElementById('clear').addEventListener('click', () => {
+    conversation.length = 0;
+    chat.innerHTML = '<div class="welcome"><strong>¿Qué necesitas hoy?</strong>Pega un vídeo de YouTube para transcribirlo y resumirlo, sube un documento (PDF, Word, imagen), habla por micrófono o escribe directamente a Ollama local.</div>';
+    setStatus('Conversación nueva iniciada.');
+    promptBox.focus();
+  });
+
+  document.getElementById('docFile').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    await transcribeDocument(file);
+  });
+
+  document.getElementById('audioFile').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const extension = (file.name.split('.').pop() || 'webm').toLowerCase();
+    await transcribeAndAsk(file, extension);
+  });
+
+  recordButton.addEventListener('click', async () => {
+    if (recorder && recorder.state === 'recording') { recorder.stop(); return; }
+    try {
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error('Este navegador no admite grabación de audio.');
+      stream = await navigator.mediaDevices.getUserMedia({audio:true});
+      const preferred = 'audio/webm;codecs=opus';
+      recorder = new MediaRecorder(stream, MediaRecorder.isTypeSupported(preferred) ? {mimeType:preferred} : undefined);
+      chunks = [];
+      recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+      recorder.onstop = async () => {
+        const blob = new Blob(chunks, {type:recorder.mimeType || 'audio/webm'});
+        stream?.getTracks().forEach(track => track.stop());
+        stream = null;
+        recordButton.textContent = '🎙 Hablar';
+        recordButton.classList.remove('recording');
+        await transcribeAndAsk(blob, blob.type.includes('ogg') ? 'ogg' : 'webm');
+      };
+      recorder.start();
+      recordButton.textContent = '■ Detener y enviar';
+      recordButton.classList.add('recording');
+      setStatus('Grabando… pulsa «Detener y enviar» cuando termines.');
+    } catch (e) {
+      stream?.getTracks().forEach(track => track.stop());
+      stream = null;
+      setStatus(e.message, true);
+    }
+  });
+
+  // --- INICIALIZACIÓN AUTOMÁTICA ---
+  loadModels();
+  loadHealth();
+  refreshLifeStatus();
+  refreshWeather();
+  refreshMarkets();
+  loadTradingViewSymbol('KRAKEN:BTCEUR');
+  refreshIBKR();
+  refreshNews();
+  refreshSystem();
+</script>
+</body>
+</html>

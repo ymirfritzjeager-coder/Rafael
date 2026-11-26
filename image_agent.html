@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rafael · Generador de imágenes local</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0c111b; --panel:#151d2b; --panel2:#1b2637; --ink:#eaf0fa; --muted:#9eacc1; --line:#2c3a50; --accent:#75d5c2; --danger:#ff8c8c; --warn:#f0c674; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:radial-gradient(ellipse at 50% -20%,#25364e 0,transparent 52%),var(--bg); color:var(--ink); font:16px/1.5 "Segoe UI",system-ui,sans-serif; }
+    main { width:min(940px,100%); padding:24px 20px 32px; margin:auto; }
+    header { display:flex; align-items:center; gap:14px; padding:4px 2px 18px; border-bottom:1px solid var(--line); }
+    .logo { width:42px; height:42px; display:grid; place-items:center; border-radius:14px; background:linear-gradient(145deg,#75d5c2,#839eff); color:#0d1821; font-size:22px; font-weight:800; }
+    h1 { font-size:20px; margin:0; } .sub,.hint { color:var(--muted); font-size:13px; }
+    .local { margin-left:auto; color:var(--accent); border:1px solid #35685f; padding:6px 10px; border-radius:99px; font-size:12px; white-space:nowrap; }
+    .panel { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:18px; margin-top:18px; }
+    label { display:block; color:var(--muted); font-size:13px; margin:0 0 7px; }
+    textarea,select,input[type=file] { width:100%; color:var(--ink); background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:11px 12px; font:inherit; }
+    textarea { min-height:110px; resize:vertical; }
+    .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:14px; }
+    .model-block { margin-top:14px; }
+    #modelNote { margin-top:6px; min-height:20px; }
+    input[type=range] { width:100%; accent-color:var(--accent); }
+    #modelNote.warn { color:var(--warn); }
+    button { border:0; border-radius:11px; padding:11px 16px; color:#0c1720; background:linear-gradient(130deg,#75d5c2,#91b0ff); font:600 15px "Segoe UI",sans-serif; cursor:pointer; }
+    button:disabled { opacity:.55; cursor:wait; }
+    :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+    .row { display:flex; align-items:center; gap:10px; margin-top:14px; }
+    #status { color:var(--muted); font-size:13px; min-height:20px; flex:1; }
+    #status.error { color:var(--danger); }
+    #result { display:none; margin-top:16px; width:100%; border-radius:12px; border:1px solid var(--line); }
+    a { color:var(--accent); } footer { color:#8290a4; text-align:center; padding-top:16px; font-size:12px; }
+    .back { color:var(--ink); background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:8px 11px; font-size:13px; text-decoration:none; white-space:nowrap; margin-left:auto; }
+    @media(max-width:650px) { main { padding:15px 12px 24px; } .grid { grid-template-columns:1fr; } .local { display:none; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="logo">R</div>
+    <div><h1>Rafael · Generador de imágenes</h1><div class="sub">Generación local con ComfyUI y varios modelos</div></div>
+    <a class="back" href="http://127.0.0.1:8768/">Volver a Rafael</a>
+    <div class="local">● Solo en este PC</div>
+  </header>
+  <section class="panel">
+    <label for="prompt">¿Qué imagen quieres crear?</label>
+    <textarea id="prompt" maxlength="1500" placeholder="Ej.: un zorro leyendo junto a una ventana en un día lluvioso"></textarea>
+    <div class="model-block">
+      <label for="model">Modelo</label>
+      <select id="model" disabled><option>Buscando modelos…</option></select>
+      <div class="hint" id="modelNote"></div>
+    </div>
+    <div class="grid">
+      <div><label for="style">Estilo</label><select id="style">
+        <option value="realista">Fotografía realista</option><option value="anime">Anime</option>
+        <option value="ilustracion" selected>Ilustración digital</option><option value="fantasia">Fantasía cinematográfica</option>
+        <option value="acuarela">Acuarela</option><option value="oleo">Pintura al óleo</option>
+        <option value="pixel">Pixel art</option><option value="3d">Render 3D</option>
+      </select></div>
+      <div><label for="size">Tamaño</label><select id="size"></select></div>
+      <div><label for="steps">Detalle</label><select id="steps"></select></div>
+    </div>
+    <div style="margin-top:14px"><label for="reference">Foto para editar o usar de referencia (opcional; se reescala al tamaño elegido y se borra del área temporal al terminar)</label><input id="reference" type="file" accept="image/png,image/jpeg,image/webp"></div>
+    <div id="strengthRow" style="display:none;margin-top:12px">
+      <label for="strength">Cuánto puede cambiar la foto: <span id="strengthValue">50 %</span></label>
+      <input id="strength" type="range" min="20" max="95" step="5" value="50">
+      <div class="hint">Más bajo se parece más a tu foto y más alto cambia más. Sirve para cambiar el estilo y los detalles según tu descripción; no sirve para ediciones exactas, como quitar un objeto concreto.</div>
+    </div>
+    <div class="row"><button id="generate">Generar imagen</button><div id="status" role="status">Conectando con el motor local…</div></div>
+    <img id="result" alt="Imagen generada por Rafael">
+    <div id="download" style="display:none;margin-top:10px"><a id="downloadLink" download="rafael.png">Descargar imagen</a></div>
+  </section>
+  <footer>Prompt, foto y resultado se procesan en este PC. Los tamaños y el detalle disponibles dependen del modelo y de la memoria de la tarjeta gráfica.</footer>
+</main>
+<script>
+  const statusBox=document.getElementById('status'), button=document.getElementById('generate');
+  const modelSelect=document.getElementById('model'), sizeSelect=document.getElementById('size'), stepsSelect=document.getElementById('steps'), modelNote=document.getElementById('modelNote');
+  const strengthRow=document.getElementById('strengthRow'), strengthInput=document.getElementById('strength'), strengthValue=document.getElementById('strengthValue'), referenceInput=document.getElementById('reference');
+  let catalog=[], vramMb=null, gpuName=null;
+  function showStrength(){strengthValue.textContent=`${strengthInput.value} %`;}
+  strengthInput.addEventListener('input',showStrength);
+  referenceInput.addEventListener('change',()=>{strengthRow.style.display=referenceInput.files[0]?'block':'none';});
+  function status(text,error=false){statusBox.textContent=text;statusBox.classList.toggle('error',error);}
+  function fillSelect(select,items,selected){select.replaceChildren();for(const item of items){const o=document.createElement('option');o.value=String(item.value);o.textContent=item.label;select.appendChild(o);}select.value=String(selected);}
+  function gbCard(mb){return Math.round(mb/1024);}
+  function gbMin(mb){return Math.ceil(mb/1024);}
+  function applyModel(){
+    const m=catalog.find(x=>x.file===modelSelect.value);if(!m)return;
+    fillSelect(sizeSelect,m.sizes,m.default_size);fillSelect(stepsSelect,m.steps,m.default_steps);
+    strengthInput.value=String(Math.round((m.default_strength||0.5)*100/5)*5);showStrength();
+    let note=`${m.family_name}. ${m.license}`;let warn=false;
+    if(m.fits===false){warn=true;note+=` Esta tarjeta${gpuName?` (${gpuName}, ${gbCard(vramMb)} GB)`:''} queda por debajo de los ${gbMin(m.min_vram_mb)} GB recomendados: puede fallar o ir muy lento.`;}
+    modelNote.textContent=note;modelNote.classList.toggle('warn',warn);
+  }
+  function setCatalog(d){
+    if(!Array.isArray(d.catalog)||!d.catalog.length){catalog=[];modelSelect.replaceChildren();const o=document.createElement('option');o.textContent='Sin modelos instalados';modelSelect.appendChild(o);modelSelect.disabled=true;modelNote.textContent='Copia un modelo .safetensors en ComfyUI/models/checkpoints y recarga esta página.';return;}
+    const previous=modelSelect.value;catalog=d.catalog;vramMb=d.vram_mb??null;gpuName=d.gpu||null;
+    modelSelect.replaceChildren();
+    for(const m of catalog){const o=document.createElement('option');o.value=m.file;o.textContent=`${m.label} · ${m.family_name}`;modelSelect.appendChild(o);}
+    modelSelect.disabled=false;
+    modelSelect.value=catalog.some(m=>m.file===previous)?previous:(d.default_model||catalog[0].file);
+    applyModel();
+  }
+  modelSelect.addEventListener('change',applyModel);
+  async function check(){try{const r=await fetch('/api/status');const d=await r.json();setCatalog(d);
+    if(d.ready){status(`Motor local listo · ${d.models.length} ${d.models.length===1?'modelo':'modelos'}`);}else if(d.comfy){status('ComfyUI está listo, pero faltan modelos en ComfyUI/models/checkpoints.',true);}else{status('Iniciando el motor local… puede tardar un minuto al arrancar.');setTimeout(check,5000);}}catch(e){status('No se pudo conectar con Rafael Images.',true);}}
+  button.addEventListener('click',async()=>{const prompt=document.getElementById('prompt').value.trim();if(!prompt){status('Escribe una descripción primero.',true);return;}
+    if(!catalog.length){status('Todavía no hay ningún modelo disponible.',true);return;}
+    button.disabled=true;document.getElementById('result').style.display='none';document.getElementById('download').style.display='none';status('Generando en este PC. Con modelos grandes o tarjetas pequeñas puede tardar unos minutos…');
+    try{const file=document.getElementById('reference').files[0];let reference='';if(file){if(file.size>10*1024*1024)throw new Error('La foto debe ocupar menos de 10 MB.');reference=await new Promise((resolve,reject)=>{const fr=new FileReader();fr.onload=()=>resolve(fr.result);fr.onerror=()=>reject(new Error('No se pudo leer la foto.'));fr.readAsDataURL(file);});}
+      const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,model:modelSelect.value,style:document.getElementById('style').value,size:sizeSelect.value,steps:stepsSelect.value,reference,reference_name:file?.name||'',strength:file?Number(strengthInput.value)/100:undefined})});
+      const d=await r.json();if(!r.ok)throw new Error(d.error||'No se pudo generar la imagen.');
+      const img=document.getElementById('result');img.src=d.image_url+'&t='+Date.now();img.style.display='block';document.getElementById('downloadLink').href=d.image_url;document.getElementById('download').style.display='block';status('Lista. La imagen está guardada en la carpeta de salida de ComfyUI.');
+    }catch(e){status(e.message,true);}finally{button.disabled=false;}
+  });check();
+</script>
+</body>
+</html>

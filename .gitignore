@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+.venv-whisper/
+venv/
+
+# Logs
+*.log
+comfyui.log
+rafael_voice.log
+rafael_imagegen.log
+
+# Temp
+.rafael-temp/
+*.tmp
+rafael_check_*.png
+rafael_check_*.jpg
+
+# Secretos
+.env
+.env.*
+*.pem
+life_mcp.json
+
+# Modelos y tools pesados
+models/
+tools/
+ComfyUI*/
+ComfyUI_windows_portable/
+*.safetensors
+*.ckpt
+*.pt
+*.bin
+*.onnx
+
+# OS / IDE
+Thumbs.db
+Desktop.ini
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Build lanzador
+*.o
+*.res
+*.obj

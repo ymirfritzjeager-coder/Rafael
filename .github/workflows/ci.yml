@@ -39,18 +39,27 @@ jobs:
   smoke-github:
     name: Smoke (GitHub Windows)
     if: github.event_name != 'workflow_dispatch' || inputs.runner == 'github'
+  smoke:
+    name: Smoke (Windows)
     runs-on: windows-latest
     timeout-minutes: 15
     defaults:
       run:
         shell: pwsh
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+
+      - name: Python version
+        run: |
+          python --version
+          python -c "import sys; print(sys.platform, sys.executable)"
 
       - name: Compile modules
         run: |
@@ -104,3 +113,35 @@ jobs:
           }
           Write-Host "Usando $py rafael_check.py --rapido"
           & $py rafael_check.py --rapido
+          $files = @(
+            "rafael_voice.py",
+            "rafael_imagegen.py",
+            "rafael_mcp.py",
+            "rafael_oauth.py",
+            "rafael_check.py",
+            "rafael_panels.py"
+          )
+          foreach ($f in $files) {
+            if (Test-Path $f) {
+              Write-Host "py_compile $f"
+              python -m py_compile $f
+            }
+            else {
+              Write-Host "SKIP (missing): $f"
+            }
+          }
+
+      - name: Unit tests (smoke)
+        run: |
+          $ErrorActionPreference = "Stop"
+          if (-not (Test-Path "tests/test_smoke.py")) {
+            throw "No existe tests/test_smoke.py"
+          }
+          python -m unittest tests.test_smoke -v
+
+      - name: Summary
+        if: always()
+        run: |
+          Write-Host "Runner: windows-latest"
+          Write-Host "RAFAEL_PORT=$env:RAFAEL_PORT"
+          Write-Host "RAFAEL_IMAGEGEN_PORT=$env:RAFAEL_IMAGEGEN_PORT"

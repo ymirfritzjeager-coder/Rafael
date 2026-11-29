@@ -33,6 +33,8 @@
 
 **Secretos:** no van en el repo ni en variables de Actions. Tokens OAuth en DPAPI (`%LOCALAPPDATA%\\Rafael\\`).
 
+**CI:** no requiere secretos. Solo `env` públicos en el workflow.
+
 ## Pruebas locales
 
 ```bat
@@ -102,6 +104,31 @@ Cuando pida **labels**, añade: `rafael` (además de `self-hosted` y `Windows` q
 ### Ejecutar a mano (GitHub-hosted)
 
 Actions → CI → Run workflow → runner = **github**.
+
+Archivo: `.github/workflows/ci.yml`
+
+| Dato | Valor |
+|------|--------|
+| Runner | `windows-latest` |
+| Shell | PowerShell (`pwsh`) |
+| Python | 3.11 |
+| Triggers | push a `main` / `fix/**` / `feature/**`, PRs a `main`, y **Run workflow** manual |
+| Pasos | `py_compile` de `rafael_*.py` + `unittest tests.test_smoke` |
+| Secretos | ninguno |
+
+### Activar Actions (repo privado)
+
+1. GitHub → **Settings** → **Actions** → **General**
+2. Actions permissions: **Allow all actions and reusable workflows** (o solo las de GitHub)
+3. Workflow permissions: **Read repository contents** basta para este CI
+
+### Ejecutar a mano
+
+Actions → **CI** → **Run workflow** → rama `main` (o la que toque).
+
+### Qué no hace el CI
+
+No instala Ollama, Whisper ni ComfyUI. Es smoke de sintaxis y helpers. La prueba real del PC sigue siendo `rafael_check.py`.
 
 ## Higiene
 

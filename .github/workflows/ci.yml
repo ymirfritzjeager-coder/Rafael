@@ -5,31 +5,76 @@ on:
     branches: [main, "fix/**", "feature/**"]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   RAFAEL_PORT: "8768"
   RAFAEL_IMAGEGEN_PORT: "8769"
   PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
 
 jobs:
   smoke:
+    name: Smoke (Windows)
     runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
 
-      - name: Set up Python
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
+      - name: Python version
+        run: |
+          python --version
+          python -c "import sys; print(sys.platform, sys.executable)"
+
       - name: Compile modules
         run: |
-          python -m py_compile rafael_voice.py
-          python -m py_compile rafael_imagegen.py
-          python -m py_compile rafael_mcp.py
-          python -m py_compile rafael_oauth.py
-          python -m py_compile rafael_check.py
-          if (Test-Path rafael_panels.py) { python -m py_compile rafael_panels.py }
+          $ErrorActionPreference = "Stop"
+          $files = @(
+            "rafael_voice.py",
+            "rafael_imagegen.py",
+            "rafael_mcp.py",
+            "rafael_oauth.py",
+            "rafael_check.py",
+            "rafael_panels.py"
+          )
+          foreach ($f in $files) {
+            if (Test-Path $f) {
+              Write-Host "py_compile $f"
+              python -m py_compile $f
+            }
+            else {
+              Write-Host "SKIP (missing): $f"
+            }
+          }
 
       - name: Unit tests (smoke)
-        run: python -m unittest tests.test_smoke -v
+        run: |
+          $ErrorActionPreference = "Stop"
+          if (-not (Test-Path "tests/test_smoke.py")) {
+            throw "No existe tests/test_smoke.py"
+          }
+          python -m unittest tests.test_smoke -v
+
+      - name: Summary
+        if: always()
+        run: |
+          Write-Host "Runner: windows-latest"
+          Write-Host "RAFAEL_PORT=$env:RAFAEL_PORT"
+          Write-Host "RAFAEL_IMAGEGEN_PORT=$env:RAFAEL_IMAGEGEN_PORT"

@@ -35,7 +35,7 @@
 
 **CI:** no requiere secretos. Solo `env` públicos en el workflow.
 
-## Pruebas
+## Pruebas locales
 
 ```bat
 python -m unittest tests.test_smoke -v
@@ -47,9 +47,32 @@ Con Rafael abierto:
 .venv-whisper\\Scripts\\python.exe rafael_check.py --rapido
 ```
 
-## CI
+## CI Windows (GitHub Actions)
 
-GitHub Actions (`.github/workflows/ci.yml`): `py_compile` + tests smoke en Windows.
+Archivo: `.github/workflows/ci.yml`
+
+| Dato | Valor |
+|------|--------|
+| Runner | `windows-latest` |
+| Shell | PowerShell (`pwsh`) |
+| Python | 3.11 |
+| Triggers | push a `main` / `fix/**` / `feature/**`, PRs a `main`, y **Run workflow** manual |
+| Pasos | `py_compile` de `rafael_*.py` + `unittest tests.test_smoke` |
+| Secretos | ninguno |
+
+### Activar Actions (repo privado)
+
+1. GitHub → **Settings** → **Actions** → **General**
+2. Actions permissions: **Allow all actions and reusable workflows** (o solo las de GitHub)
+3. Workflow permissions: **Read repository contents** basta para este CI
+
+### Ejecutar a mano
+
+Actions → **CI** → **Run workflow** → rama `main` (o la que toque).
+
+### Qué no hace el CI
+
+No instala Ollama, Whisper ni ComfyUI. Es smoke de sintaxis y helpers. La prueba real del PC sigue siendo `rafael_check.py`.
 
 ## Higiene
 

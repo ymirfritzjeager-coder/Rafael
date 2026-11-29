@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "fix/**", "feature/**"]
+  pull_request:
+    branches: [main]
+
+env:
+  RAFAEL_PORT: "8768"
+  RAFAEL_IMAGEGEN_PORT: "8769"
+  PYTHONUTF8: "1"
+
+jobs:
+  smoke:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Compile modules
+        run: |
+          python -m py_compile rafael_voice.py
+          python -m py_compile rafael_imagegen.py
+          python -m py_compile rafael_mcp.py
+          python -m py_compile rafael_oauth.py
+          python -m py_compile rafael_check.py
+          if (Test-Path rafael_panels.py) { python -m py_compile rafael_panels.py }
+
+      - name: Unit tests (smoke)
+        run: python -m unittest tests.test_smoke -v

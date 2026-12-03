@@ -346,8 +346,17 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "RafaelImages/2.1"
 
     def log_message(self, fmt: str, *args: object) -> None:
-        with (ROOT / "rafael_imagegen.log").open("a", encoding="utf-8") as log:
-            log.write((fmt % args) + "\n")
+        try:
+            with (ROOT / "rafael_imagegen.log").open("a", encoding="utf-8") as log:
+                log.write((fmt % args) + "\n")
+        except OSError:
+            return
+
+    def handle(self) -> None:
+        try:
+            super().handle()
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            return
 
     def guard(self) -> bool:
         """Solo atiende peticiones de la propia página del generador (evita que otra web use el servicio local)."""

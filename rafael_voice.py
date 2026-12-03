@@ -13,6 +13,7 @@ import shutil
 import sys
 import subprocess
 import tempfile
+import threading
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -37,7 +38,23 @@ MODEL_DIR = ROOT / "models" / "whisper"
 TEMP_DIR = ROOT / ".rafael-temp"
 OLLAMA_API = os.environ.get("RAFAEL_OLLAMA_API", "http://127.0.0.1:11434/api").rstrip("/")
 DEFAULT_MODEL = os.environ.get("RAFAEL_MODEL", "rafael-qwen3.5:4b")
-PORT = int(os.environ.get("RAFAEL_PORT", "8767"))
+
+
+def configured_port() -> int:
+    """8768 es el puerto de RafaelVoz.cmd y del README. Un valor inválido no tumba el arranque."""
+    raw = os.environ.get("RAFAEL_PORT", "").strip()
+    if not raw:
+        return 8768
+    try:
+        port = int(raw)
+    except ValueError:
+        return 8768
+    if not 1 <= port <= 65535:
+        return 8768
+    return port
+
+
+PORT = configured_port()
 MAX_AUDIO_BYTES = 100 * 1024 * 1024
 MAX_YOUTUBE_SECONDS = 60 * 60
 MAX_YOUTUBE_BYTES = 250 * 1024 * 1024
@@ -142,16 +159,25 @@ def ollama_models() -> list[str]:
 
 
 def validate_youtube_url(value: object) -> str:
-    if not isinstance(value, str) or len(value) > 2048:
+    if not isinstance(value, str) or not value.strip() or len(value) > 2048:
         raise ValueError("Pega un enlace válido de YouTube.")
     parsed = urlsplit(value.strip())
-    if parsed.scheme not in {"https", "http"} or parsed.hostname not in YOUTUBE_HOSTS or parsed.username or parsed.password or parsed.port not in {None, 80, 443}:
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme not in {"https", "http"} or host not in YOUTUBE_HOSTS or parsed.username or parsed.password or parsed.port not in {None, 80, 443}:
         raise ValueError("Usa un enlace público de youtube.com o youtu.be.")
-    if parsed.hostname == "youtu.be" and not parsed.path.strip("/"):
-        raise ValueError("El enlace de YouTube no contiene un vídeo.")
-    if parsed.hostname != "youtu.be" and parsed.path not in {"/watch", "/shorts/"} and not re.match(r"^/(?:shorts|embed|live)/[^/]+", parsed.path):
-        raise ValueError("El enlace no parece apuntar a un vídeo de YouTube.")
-    return value.strip()
+    video_id = re.compile(r"^[A-Za-z0-9_-]{11}$")
+    if host == "youtu.be":
+        if not video_id.fullmatch(parsed.path.strip("/")):
+            raise ValueError("El enlace de YouTube no contiene un vídeo.")
+        return value.strip()
+    if parsed.path == "/watch":
+        ids = parse_qs(parsed.query).get("v") or []
+        if not ids or not video_id.fullmatch(ids[0]):
+            raise ValueError("El enlace de YouTube no contiene un vídeo.")
+        return value.strip()
+    if re.fullmatch(r"/(?:shorts|embed|live)/[A-Za-z0-9_-]{11}/?", parsed.path):
+        return value.strip()
+    raise ValueError("El enlace no parece apuntar a un vídeo de YouTube.")
 
 
 def remove_prefix_overlap(previous: str, current: str, max_words: int = 16) -> str:
@@ -508,12 +534,26 @@ def service_listening(port: int) -> bool:
         return False
 
 
+_LOG_LOCK = threading.Lock()
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "RafaelVoice/2.0"
 
     def log_message(self, fmt: str, *args: object) -> None:
-        with (ROOT / "rafael_voice.log").open("a", encoding="utf-8") as log:
-            log.write((fmt % args) + "\n")
+        try:
+            line = (fmt % args) + "\n"
+            with _LOG_LOCK:
+                with (ROOT / "rafael_voice.log").open("a", encoding="utf-8") as log:
+                    log.write(line)
+        except OSError:
+            return
+
+    def handle(self) -> None:
+        try:
+            super().handle()
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            return
 
     def guard(self) -> bool:
         """Solo atiende peticiones de la propia página de Rafael (evita que otra web use los servicios locales)."""
@@ -590,7 +630,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.desktop_screen()
             return
         if path == "/":
-            body = UI_FILE.read_bytes()
+            try:
+                body = UI_FILE.read_bytes()
+            except OSError:
+                self.send_json(500, {"error": "No se pudo leer voice_ui.html junto a rafael_voice.py."})
+                return
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
@@ -1038,6 +1082,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("La conversación está vacía o es demasiado larga.")
             clean_messages = []
             for message in messages:
+                if not isinstance(message, dict):
+                    raise ValueError("La conversación contiene un mensaje no válido.")
                 role = message.get("role")
                 content = message.get("content")
                 if role not in {"user", "assistant", "system"} or not isinstance(content, str):
@@ -1064,6 +1110,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = json.loads(response.read().decode("utf-8"))
             answer = result.get("message", {}).get("content", "").strip()
             self.send_json(200, {"text": answer})
+        except ValueError as error:
+            self.send_json(400, {"error": str(error)})
         except urllib.error.HTTPError as error:
             detail = error.read().decode("utf-8", errors="replace")[-1200:]
             self.send_json(502, {"error": f"Ollama devolvió un error: {detail}"})

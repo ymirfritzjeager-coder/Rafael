@@ -70,7 +70,7 @@ jobs:
           if (-not (Test-Path "tests/test_smoke.py")) {
             throw "No existe tests/test_smoke.py"
           }
-          python -m unittest tests.test_smoke -v
+          python -m unittest tests.test_smoke tests.test_http -v
 
       - name: Summary
         if: always()

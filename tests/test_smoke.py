@@ -43,7 +43,7 @@ class TestVoiceHelpers(unittest.TestCase):
             "hola mundo de prueba",
             "mundo de prueba y más texto",
         )
-        self.assertTrue(cleaned.startswith("y más") or "más" in cleaned)
+        self.assertEqual(cleaned, "y más texto")
 
 
 class TestImagegenFamilies(unittest.TestCase):

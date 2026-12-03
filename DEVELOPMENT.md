@@ -31,7 +31,7 @@
 | `RAFAEL_IMAGEGEN_DEFAULT_MODEL` | auto | Checkpoint por defecto |
 | `RAFAEL_URL` / `RAFAEL_IMAGEGEN_URL` | derivados | Solo `rafael_check.py` |
 
-**Secretos (Notion, Gmail, IBKR, Perplexity):** no van en variables ni en el repo. Se guardan cifrados (DPAPI) en `%LOCALAPPDATA%\\Rafael\\`.
+**Secretos:** no van en el repo ni en variables de Actions. Tokens OAuth en DPAPI (`%LOCALAPPDATA%\\Rafael\\`).
 
 **CI:** no requiere secretos. Solo `env` públicos en el workflow.
 
@@ -48,6 +48,62 @@ Con Rafael abierto:
 ```
 
 ## CI Windows (GitHub Actions)
+
+Archivo: `.github/workflows/ci.yml`
+
+| Modo | Cuándo | Runner |
+|------|--------|--------|
+| **GitHub** | push / PR (siempre) | `windows-latest` |
+| **Self-hosted** | solo *Run workflow* manual | labels `self-hosted`, `Windows`, `rafael` |
+
+Pasos comunes: `py_compile` de `rafael_*.py` + `unittest tests.test_smoke`.  
+En self-hosted puedes marcar **run_local_check** para `rafael_check.py --rapido` (Rafael abierto en ese PC).
+
+### Activar Actions (repo privado)
+
+Settings → Actions → General → permitir workflows.
+
+### Registrar un runner self-hosted (tu PC Windows)
+
+1. GitHub → repo **Rafael** → **Settings** → **Actions** → **Runners** → **New self-hosted runner**.
+2. Elige **Windows** x64. GitHub muestra comandos y un **token de un solo uso** (no lo guardes en el repo ni en commits).
+3. En PowerShell (carpeta permanente, p. ej. `C:\\actions-runner`):
+
+```powershell
+mkdir C:\actions-runner; cd C:\actions-runner
+# Descarga e invoca config según la UI de GitHub (URL del repo + token)
+.
+\config.cmd --url https://github.com/ymirfritzjeager-coder/Rafael --token <TOKEN_DE_LA_UI>
+```
+
+Cuando pida **labels**, añade: `rafael` (además de `self-hosted` y `Windows` que suele poner solo).
+
+4. Instalar como servicio (recomendado):
+
+```powershell
+.\svc.cmd install
+.\svc.cmd start
+```
+
+5. Comprueba en Settings → Runners que aparece **Idle** / online.
+
+6. Actions → **CI** → **Run workflow** → runner = **self-hosted**.
+
+**Requisitos en el PC del runner**
+
+- Python 3.11+ en el PATH del **servicio** del runner (no solo de tu usuario interactivo).
+- Red saliente a GitHub.
+- No hace falta Ollama para el smoke; sí para `run_local_check`.
+
+**Seguridad**
+
+- Self-hosted solo en repos privados que controlas.
+- El runner ejecuta lo que diga el workflow: no abras PRs de desconocidos con runners en tu máquina.
+- Nunca subas el token del runner al repositorio.
+
+### Ejecutar a mano (GitHub-hosted)
+
+Actions → CI → Run workflow → runner = **github**.
 
 Archivo: `.github/workflows/ci.yml`
 

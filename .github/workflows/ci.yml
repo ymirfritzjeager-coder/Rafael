@@ -6,6 +6,20 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Dónde ejecutar"
+        required: true
+        default: github
+        type: choice
+        options:
+          - github
+          - self-hosted
+      run_local_check:
+        description: "En self-hosted: ejecutar rafael_check.py --rapido (Rafael debe estar abierto)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -21,6 +35,10 @@ env:
   PYTHONIOENCODING: "utf-8"
 
 jobs:
+  # —— GitHub-hosted (por defecto en push/PR) ————————————————
+  smoke-github:
+    name: Smoke (GitHub Windows)
+    if: github.event_name != 'workflow_dispatch' || inputs.runner == 'github'
   smoke:
     name: Smoke (Windows)
     runs-on: windows-latest
@@ -46,6 +64,55 @@ jobs:
       - name: Compile modules
         run: |
           $ErrorActionPreference = "Stop"
+          Get-ChildItem -Filter "rafael_*.py" | ForEach-Object {
+            Write-Host "py_compile $($_.Name)"
+            python -m py_compile $_.Name
+          }
+
+      - name: Unit tests (smoke)
+        run: python -m unittest tests.test_smoke -v
+
+  # —— Self-hosted en tu PC Windows ————————————————
+  smoke-self-hosted:
+    name: Smoke (self-hosted)
+    if: github.event_name == 'workflow_dispatch' && inputs.runner == 'self-hosted'
+    runs-on: [self-hosted, Windows, rafael]
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python available
+        run: |
+          $ErrorActionPreference = "Stop"
+          python --version
+          if ($LASTEXITCODE -ne 0) { throw "Python no está en el PATH del runner. Añade Python 3.11+ al PATH del servicio del runner." }
+
+      - name: Compile modules
+        run: |
+          $ErrorActionPreference = "Stop"
+          Get-ChildItem -Filter "rafael_*.py" | ForEach-Object {
+            Write-Host "py_compile $($_.Name)"
+            python -m py_compile $_.Name
+          }
+
+      - name: Unit tests (smoke)
+        run: python -m unittest tests.test_smoke -v
+
+      - name: Rafael local check (opcional)
+        if: inputs.run_local_check == true
+        run: |
+          $ErrorActionPreference = "Stop"
+          $py = $null
+          if (Test-Path ".venv-whisper\Scripts\python.exe") {
+            $py = ".venv-whisper\Scripts\python.exe"
+          } else {
+            $py = "python"
+          }
+          Write-Host "Usando $py rafael_check.py --rapido"
+          & $py rafael_check.py --rapido
           $files = @(
             "rafael_voice.py",
             "rafael_imagegen.py",
